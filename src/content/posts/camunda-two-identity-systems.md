@@ -250,7 +250,7 @@ into a Camunda group.
 :::magnifyingglassme
 
 This is the direct payoff from
-[Part 6](/posts/oauth-token-types#what-is-inside-the-payload). A mapping
+[Part 6](/posts/oauth-access-token#jwt-claims). A mapping
 rule is a predicate over the claims in a decoded access token — so the
 first step in writing one is always to get a real token from your provider
 and look inside it. You cannot write rules against claims you have not

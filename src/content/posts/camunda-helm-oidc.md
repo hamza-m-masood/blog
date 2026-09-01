@@ -175,7 +175,7 @@ and a URL that works from one may be unreachable from the other.
 in [Part 2](/posts/oauth-client#url-redirect). `tokenUrl` is the
 back-channel code exchange, and `jwksUrl` is where the components fetch
 signing keys to validate JWTs, which is
-[the JWKS endpoint from Part 6](/posts/oauth-token-types#validating-a-jwt-without-calling-anyone).
+[the JWKS endpoint from Part 6](/posts/oauth-access-token#asymmetric-signatures-with-rs256).
 Both of those are server-to-server, so they resolve from the pod's network,
 not yours.
 
@@ -316,7 +316,7 @@ global:
 ### `audience`
 
 `audience` is the `aud` claim from
-[Part 6](/posts/oauth-token-types#what-is-inside-the-payload), and it is
+[Part 6](/posts/oauth-access-token#jwt-claims), and it is
 the reason a token issued for Optimize cannot be replayed against the
 Orchestration Cluster. Each component checks that incoming tokens name
 **it** as the audience and rejects everything else.
