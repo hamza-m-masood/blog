@@ -379,6 +379,82 @@ The ID Token can be a JWT token just like the Access Token. It can include
 a number of claims about the user, such as the username, email, location
 etc.
 
+Here is the updated OAuth 2.0 flow extended with user authentication,
+including the ID token:
+
+1. User goes to the Strava website.
+2. User clicks on the "Login with Facebook" button
+3. User is redirected to the Facebook Identity Provider
+4. User logs in successfully. (user has delegated authentication)
+5. User is prompted to give Strava authorizations to make Facebook posts on
+   the user's behalf. (OAuth authorization delegation)
+6. User is redirected to Strava.
+7. Strava can now request for the ID token and the Access Token.
+8. Strava receives both tokens.
+9. Strava parses ID token to show user specific information on the app.
+10. Strava makes a Facebook post on the user's behalf by passing the Access
+    Token to the Facebook API.
+
+:::giggleDuck
+
+I really like the extension we made on on top of OAuth 2.0. To give it
+authentication capabilities. I wish there was a more standardized approach
+for everyone to follow.
+
+:::
+
+:::starEyesMe{align="right"}
+
+There is! And the best part is we have been learning this standardized
+approach all this time!
+
+:::
+
+:::joyfulDuck{align="left"}
+
+Wow! Let's go through this standardized authentication protocol built on
+top of OAuth 2.0!!
+
+:::
+
+## OpenID Connect
+
+The [OpenID Connect](https://openid.net/developers/how-connect-works/)
+(OIDC) is an open standard published and controlled by the
+[OpenID Foundation](https://openid.net/foundation/). It is an interoperable
+authentication framework built on top of OAuth 2.0. It is a secure and
+verifiable answer to the question “What is the identity of the person
+currently using the browser or mobile app that is connected?”
+
+Lucky for us, the security protocol that we have been developing from first
+principles is the OpenID Connect Protocol itself!
+
+### OpenID Connect ID Token
+
+Just as we discussed, the OIDC spec defines standardized claims for an ID
+token. For a full list see
+[section 2 in the spec](https://openid.net/specs/openid-connect-core-1_0.html#IDToken).
+
+The spec also states that the ID Token should be a signed JWT token. We
+already went through JWT tokens and token signing in the last blog.
+
+As we saw in the previous section, the ID Token is issued alongside the
+Access Token. This is because the two tokens have different audiences. The
+ID Token is intended for the Client, while the Access Token is intended for
+the Private Resource.
+
+### The UserInfo Endpoint
+
+## Validating The ID Token
+
+## OpenID Connect Pitfalls
+
+### Access Token as Proof of Authentication
+
+### Injection of Access Tokens
+
+### Lack of Audience Restrictions
+
 ---
 
 There is also another OpenID Connect is a layer on top of OAuth 2.0 that
