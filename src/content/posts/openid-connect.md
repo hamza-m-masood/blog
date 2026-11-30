@@ -108,15 +108,15 @@ Next, we need a trusted place to store and validate user credentials. In
 this case, the user's Facebook email and password. Let's say we have a
 server which will store multiple Facebook emails and passwords for various
 users. This server will simply validate credentials when a request with a
-Facebook email and password comes in. Let's call this server an \_Identity
+Facebook email and password comes in. Let's call this server an Identity
 Provider.
 
 So now we have a _user_ with a Facebook email and password. We also have an
 Identity Provider which can store the user's credentials and validate them
 at login. The final piece we need for this authentication protocol is
-Facebook itself! We will simply call Facebook the \_Relying Party. A
-Relying Party simply wants to authenticate a user through an external
-Identity Provider.
+Facebook itself! We will simply call Facebook the Relying Party. A Relying
+Party simply wants to authenticate a user through an external Identity
+Provider.
 
 :::readingDuck
 
@@ -151,8 +151,8 @@ multiple applications.
 
 :::
 
-We now have the ability to sign in users and redirect them to the Protected
-Resource.
+We now have the ability to sign in users and redirect them to the Relying
+Party.
 
 :::eyesDuck{align="left"}
 
@@ -301,6 +301,83 @@ section.
 :::
 
 ### Relying Party As The OAuth Client
+
+Let's consider having the Relying Party be the OAuth Client?
+
+:::confusedDuck
+
+If the Relying Party is the OAuth Client then what use is the OAuth
+Protected Resource for authentication purposes? Since we would authenticate
+only through the client and not touch the OAuth Protected Resource.
+
+:::
+
+Correct! For the purposes of just trying to fit our authentication protocol
+on top of OAuth, let's consider the Protected Resource and the
+Authorization Server to be one component. That component will be named the
+Identity Provider.
+
+Here is the current OAuth architecture that supports our authentication
+protocol:
+
+![Current OAuth architecture that supports our authentication protocol](../images/oidc-foundation.png "Current OAuth architecture that supports our authentication protocol")
+
+:::me
+
+Let's run through the same flow as we did in the last section and see if we
+hit a blocker.
+
+:::
+
+1. User goes to the Strava website.
+2. User clicks on the "Login with Facebook" button
+3. User is redirected to the Facebook Identity Provider
+4. User logs in successfully
+5. User is redirected to the Relying Party, which in this case is the
+   Strava!
+
+The user has successfully logged into Strava using their Facebook
+credentials.
+
+:::proudDuck
+
+That's great! The user can finally login successfully. We successfully
+built an authentication protocol on top of OAuth 2.0!
+
+:::
+
+:::readingDuck{align="left"}
+
+According to the authentication definition, the Relying Party (OAuth
+Client) should know who the user is.
+
+:::
+
+Great point! This is currently not possible in the architecture that we
+designed so far. Let's see how we can extend our architecture to provide
+user information to the Relying Party.
+
+## The ID Token
+
+In order to give the Relying Party some user information, the Authorization
+Server/Identity Provider can send an ID Token along with the Access Token.
+The token ID token will be parsed by the OAuth Client/Relying Party in
+order to find information about the user, and then pass on the Access Token
+as-is to the Protected Resource. Here is the flow:
+
+![Introducing the ID Token](../images/id-token.png "Introducing the ID Token")
+
+:::note
+
+The ID token is solely meant for the Client. The ID token is for the Client
+to parse. The Client has no business parsing the Access Token. The Access
+Token is simply forwarded to the Protected Resource.
+
+:::
+
+The ID Token can be a JWT token just like the Access Token. It can include
+a number of claims about the user, such as the username, email, location
+etc.
 
 ---
 
