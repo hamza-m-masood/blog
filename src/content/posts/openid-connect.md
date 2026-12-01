@@ -109,7 +109,7 @@ this case, the user's Facebook email and password. Let's say we have a
 server which will store multiple Facebook emails and passwords for various
 users. This server will simply validate credentials when a request with a
 Facebook email and password comes in. Let's call this server an Identity
-Provider.
+Provider (IdP).
 
 So now we have a _user_ with a Facebook email and password. We also have an
 Identity Provider which can store the user's credentials and validate them
@@ -427,25 +427,119 @@ verifiable answer to the question “What is the identity of the person
 currently using the browser or mobile app that is connected?”
 
 Lucky for us, the security protocol that we have been developing from first
-principles is the OpenID Connect Protocol itself!
+principles is the OpenID Connect Protocol itself! A user authenticates
+through an Identity Provider to get access to a Relying Party. The Relying
+Party recieves an ID token that has the necessary information about the
+user.
 
 ### OpenID Connect ID Token
 
 Just as we discussed, the OIDC spec defines standardized claims for an ID
-token. For a full list see
+token:
+
+| Claim       | Level       | Meaning                                                                    |
+| ----------- | ----------- | -------------------------------------------------------------------------- |
+| `iss`       | REQUIRED    | Which OpenID Provider is making this statement.                            |
+| `sub`       | REQUIRED    | Who authenticated. The identifier for the user at this issuer.             |
+| `aud`       | REQUIRED    | **Who this statement is for.** Must contain Strava's `client_id`.          |
+| `exp`       | REQUIRED    | When the statement stops being accepted.                                   |
+| `iat`       | REQUIRED    | When it was issued.                                                        |
+| `auth_time` | Conditional | When the user actually authenticated. Required if `max_age` was requested. |
+| `nonce`     | Conditional | Required in the token if it was sent in the request.                       |
+| `acr`/`amr` | OPTIONAL    | How strongly, and by what method, they authenticated.                      |
+
+For a full list see
 [section 2 in the spec](https://openid.net/specs/openid-connect-core-1_0.html#IDToken).
 
 The spec also states that the ID Token should be a signed JWT token. We
-already went through JWT tokens and token signing in the last blog.
+already went through JWT tokens and token signing in the [last blog](link
+to last blog).
 
 As we saw in the previous section, the ID Token is issued alongside the
 Access Token. This is because the two tokens have different audiences. The
 ID Token is intended for the Client, while the Access Token is intended for
-the Private Resource.
+the Protected Resource.
+
+Here is an example response from an Identity Provider that gives both the
+ID Token and Access Token:
+
+```json wrap
+{
+  "access_token": "WSaB2y2L-9_2JP-RMSbyPqlH",
+  "token_type": "Bearer",
+  "id_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL2F1dGgtc2VydmVyIiwic3ViIjoiaGFtemEiLCJhdWQiOiJzdHJhdmEiLCJleHAiOjE3NzQ4NzU2MDAsImlhdCI6MTc3NDg3MjAwMH0.IqT_w_lsJHdt3AbNcmVluOIb-MX2EdvP3oO-EYHO-1RqOkYx3gzLAlDZWpMwQwGM0T4J33nrM7ACoPt_ia8AEhwwVlfG1pkJx1312EcrHyz3-CZyJOo_ltT4zrpfZpvP9FyMdtK6gspZiS99U5m3EPSs15J4IdeRWfaPKNHMSuGliojTP1XlD4Oe-95AHJJGVlpBDKq0XQ57dJ72FsWynHXq5iOQ4r9KOxHjpoPc6pjNQ2dyxR5zyJCZAGtcS0dLtM8PkqXKEwycUpDDsbDL0GeNgc-ntwfP0iFIot1032gqFlz2DL5R1_C4pRoOTWka14i6_9PTET1p6u-vvMjtBQ"
+}
+```
+
+Notice that the ID Token is signed. Whic is a requirement for the OIDC
+protocol.
+
+:::magnifyingglassme
+
+Let's take a deeper look at the Client and how it verifies the ID token
+from the Identity Provider.
+
+:::
+
+## Validating The ID Token
+
+When the ID Token reaches the client, the client should not accept the ID
+Token at face value. Just like the Access Token for the Protected Resource,
+some checks should be performed before the ID Token is used.:
+
+That client should make sure that:
+
+- The ID Token is a valid JWT token that is in base64
+- The Client can validate the signed JWT token against the public key of
+  the IdP.
+- All the claims in the ID Token can be parsed correctly.
+- The ID Token is published by the expected/trusted IdP by checking the
+  `iss` claim.
+- The ID Token is directed to the cline itself by checking the
+  `aud`(audience) claim.
+- Cofirm the expiration, issued-at, and not-before timestamp values are not
+  out of date.
 
 ### The UserInfo Endpoint
 
-## Validating The ID Token
+The IdP can control the amount of user information given to the client. The
+IdP can also provider user info endpoint. As proof that the client is able
+to request this information, the client sends a request to the userInfo
+endpoint with the Access Token, that was first received with the ID Token.
+Here is an example call:
+
+```http
+GET /userinfo HTTP/1.1
+Host: authorization-server:9001
+Authorization: Bearer 987tghjkiu6trfghjuytrghj
+```
+
+Here is waht the response might look like from the IdP:
+
+```json
+{
+  "sub": "hamza",
+  "name": "Hamza Masood",
+  "preferred_username": "hamza",
+  "email": "hamza@example.com",
+  "email_verified": true,
+  "picture": "https://example.com/hamza.jpg"
+}
+```
+
+:::confusedDuck
+
+You said that the IdP can control the amount of user information that can
+be given to the client how is that possible when the client just sends an
+Access Token?
+
+:::
+
+The Accesss Token can include scopes. We talked about authorization scopes
+[previously](insert link). These are a different group of scopes requesting
+user information. It is possible to see scopes such as `profile`, `email`,
+`phone`, and `address`. But if you would like a general scope, then a scope
+called `openid` can be used.
 
 ## OpenID Connect Pitfalls
 
