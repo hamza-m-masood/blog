@@ -543,11 +543,45 @@ called `openid` can be used.
 
 ## OpenID Connect Pitfalls
 
+Extending the OAuth protocol to introduce authentication can be very
+powerful, but implemented incorrectly can lead to devistating consequences.
+Let's look at some ways in which OIDC can be implemented incorrectly.
+
 ### Access Token as Proof of Authentication
 
-### Injection of Access Tokens
+It might be tempting to assume that the user is logged in correctly on
+receipt of an Access Token.
+
+This can only really be true when the user intially logs in. If the Access
+Token expires and is retrieved from a Refresh Token, then this statement
+breaks down. The client is not able to derive anything about the user's
+authentication status from the Access Token.
+
+It is possible to bake in the user information into the Access Token, but
+the Access Token might outlive the authentication session of the user, and
+this user information in the Access Token would get forwarded to the
+Prortected Resource, which has no need for this user information. Also,
+there is currently no standardized method for adding user information in
+the Access Token so every Authorization Server would have it's own format.
 
 ### Lack of Audience Restrictions
+
+Let's say there are credentials for a 100 users in the Identity Provider,
+and each user logs into their Strava account and then subsequently, Strava
+makes a Facebook post on the user's behalf. How can the Identity Provider
+make sure that the ID Token is handed to the correct client, and the Access
+Token is always directed to the correct Protected Resource?
+
+If an ID Token meant for client #3 is sent to client #50 instead, then
+client #50 would get different user information.
+
+The ID Token is only meant for the user of the client and the Access Token
+is only meant for the Protected Resource. For example, a Protected Resource
+should never receive an ID Token.
+
+This problem can be mitigated by providing client identitifiers in the ID
+Token, and Protected Resource identifiers in the Access Token. This is
+known as defining the audience.
 
 ---
 
