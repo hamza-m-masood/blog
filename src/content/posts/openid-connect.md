@@ -1,6 +1,6 @@
 ---
 title: "Part 7 - OpenID Connect"
-published: 2026-09-20
+published: 2026-12-08
 draft: false
 description:
   "Why an Access Token can never tell you who the user is, how the ID Token
