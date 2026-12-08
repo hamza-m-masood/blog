@@ -659,7 +659,7 @@ future either (allow for a little clock skew). If the request used
 stale tokens prevents an old but otherwise valid ID Token from being
 accepted long after it was issued.
 
-### Verify The `nonce`
+### Verify The nonce
 
 Here is the attack the signature, issuer and audience checks do **not**
 catch. An ID Token is valid for its whole lifetime. If an attacker captures
@@ -779,7 +779,7 @@ such as `profile`, `email`, `phone`, and `address`. All of these must be
 requested together with the `openid` scope, which is what marks the request
 as an OpenID Connect authentication request in the first place.
 
-#### The `sub` Check
+#### The "sub" Claim Check
 
 The ID Token is not always the whole story. If the Client needs more
 information than the ID Token carries, it can call the UserInfo endpoint,
@@ -835,7 +835,7 @@ Token, and Protected Resource identifiers in the Access Token. This is
 known as defining the audience, and it is exactly the `aud`/`azp` check we
 performed earlier.
 
-### Trusting The `alg` Header
+### Trusting The "alg" Header
 
 A Client that lets the token's own header decide how to verify it is a
 Client that can be fooled. The classic attacks are `alg: none` (some early
