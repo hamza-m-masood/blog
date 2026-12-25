@@ -40,7 +40,7 @@ detail. The code is written in Golang.
 <ProjectShowcase
   name="OIDC Anatomy"
   tagline="An interactive, provider-agnostic Go workbench for dissecting OIDC and OAuth 2.0 flows end to end."
-  description="Two small Go servers: an OIDC web client on :3000 that runs the Authorization Code Flow with PKCE, and a protected resource API on :8080. The API validates JWT access tokens against the provider's discovered JWKS. A built-in traffic inspector captures every frontchannel and backchannel request so you can watch the flow as it happens."
+  description="Two small Go servers: an OIDC web client that runs the Authorization Code Flow with PKCE, and a protected resource. The API validates JWT access tokens against the provider's discovered JWKS. A built-in traffic inspector captures every frontchannel and backchannel request so you can watch the flow as it happens."
   repo="https://github.com/hamza-m-masood/oidc-anatomy"
   language="Go"
   stack={["net/http", "go-jwt-middleware/v3", "gorilla/sessions"]}
@@ -107,7 +107,8 @@ around the world.
 ### Auth0 Features
 
 Auth0 can do a lot of things. The features that we are most interested in
-relate to how Auth0 can be treated as an Identity Provider.
+relate to how Auth0 can be treated as an Identity Provider. Here are the
+features that we will use:
 
 ## What Is OIDC Anatomy?
 
