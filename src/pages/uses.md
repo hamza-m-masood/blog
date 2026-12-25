@@ -21,10 +21,6 @@ The tools I use day to day.
 - **Docker & containers** for local dev and deployments.
 - **Git & GitHub** with a dotfiles repo and a second-brain vault kept in sync.
 
-## Editor
-
-- TODO: add your editor/IDE details.
-
 ## This Site
 
 - **[Astro](https://astro.build)** with Tailwind, expressive-code for syntax highlighting, and Pagefind for search — the repo lives [here](https://github.com/hamza-m-masood/blog).
