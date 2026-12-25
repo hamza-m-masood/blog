@@ -104,10 +104,10 @@ const config: SiteConfig = {
       tags: ['OIDC', 'OAuth 2.0', 'Security'],
     },
     {
-      name: 'goidc',
+      name: 'tinyid',
       description:
         'A lightweight, single-binary OpenID Connect provider in Go, built from scratch.',
-      repo: 'https://github.com/hamza-m-masood/goidc',
+      repo: 'https://github.com/hamza-m-masood/tinyid',
       language: 'Go',
       tags: ['OIDC', 'Identity'],
     },
