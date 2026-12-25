@@ -1,3 +1,4 @@
+---
 import type { SiteConfig } from '@types'
 
 const config: SiteConfig = {
@@ -42,6 +43,14 @@ const config: SiteConfig = {
       url: '/posts',
     },
     {
+      name: 'Now',
+      url: '/now',
+    },
+    {
+      name: 'Uses',
+      url: '/uses',
+    },
+    {
       name: 'GitHub',
       url: 'https://github.com/hamza-m-masood',
       external: true,
@@ -55,7 +64,7 @@ const config: SiteConfig = {
     // Make sure this is one of the themes listed in `themes` or "auto" for "light-dark-auto" mode.
     default: 'catppuccin-mocha',
     // Shiki themes to bundle with the site.
-    // https://expressive-code.com/guides/themes/#using-bundled-themes
+    // https://expressive-code.com/guides/themes/#bundled-themes
     // These will be used to theme the entire site along with syntax highlighting.
     // To use light-dark-auto mode, only include a light and a dark theme in that order.
     // include: [
@@ -110,7 +119,7 @@ const config: SiteConfig = {
     magnifyingglassme: '/magnifyingglassme.webp',
     strongme: '/strongme.webp',
     joyfulDuck: '/joyfulDuck.webp',
-    attackerDuck: `/attackerDuck.webp`,
+    attackerDuck: '/attackerDuck.webp',
     confusedDuck: '/confusedDuck.webp',
     sweatingDuck: '/sweatingDuck.webp',
     readingDuck: '/readingDuck.webp',
