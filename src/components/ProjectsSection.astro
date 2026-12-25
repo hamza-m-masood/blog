@@ -1,0 +1,82 @@
+---
+import type { Project } from '~/types'
+import siteConfig from '~/site.config'
+
+interface Props {
+  /** Defaults to `siteConfig.projects`. */
+  projects?: Project[]
+}
+
+const { projects = siteConfig.projects ?? [] } = Astro.props
+
+// `featured: false` entries are hidden but kept in the config.
+const visibleProjects = projects.filter((project) => project.featured !== false)
+---
+
+{
+  visibleProjects.length > 0 && (
+    <ul class="grid grid-cols-1 gap-4 my-5 sm:grid-cols-2">
+      {visibleProjects.map((project) => {
+        const href = project.repo ?? project.url
+        return (
+          <li class="flex flex-col gap-2.5 p-4 bg-accent/7 rounded-xl border-1 border-transparent hover:border-accent/20 transition-colors">
+            <div class="flex items-start justify-between gap-3">
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  class="text-lg font-semibold text-heading2 no-underline hover:text-accent transition-colors"
+                >
+                  {project.name}
+                </a>
+              ) : (
+                <span class="text-lg font-semibold text-heading2">{project.name}</span>
+              )}
+              {project.language && (
+                <span class="shrink-0 rounded-full bg-foreground/7 px-2.5 py-1 text-xs text-foreground/80">
+                  {project.language}
+                </span>
+              )}
+            </div>
+
+            <p class="text-sm leading-relaxed text-foreground/80">{project.description}</p>
+
+            {project.tags && project.tags.length > 0 && (
+              <ul class="flex flex-wrap gap-2 list-none p-0 m-0">
+                {project.tags.map((tag) => (
+                  <li class="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-foreground/70">
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div class="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
+              {project.repo && (
+                <a
+                  href={project.repo}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  class="text-link"
+                >
+                  Code
+                </a>
+              )}
+              {project.url && (
+                <a
+                  href={project.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  class="text-link"
+                >
+                  Visit
+                </a>
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

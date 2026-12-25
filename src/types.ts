@@ -164,12 +164,31 @@ export type GiscusConfig = {
   reactionsEnabled: boolean
 }
 
+export type Project = {
+  /** Display name of the project. */
+  name: string
+  /** One or two sentences describing what the project does. */
+  description: string
+  /** Source repository URL. */
+  repo?: string
+  /** Live demo, docs, or homepage URL. */
+  url?: string
+  /** Primary implementation language, shown as a chip. */
+  language?: string
+  /** Free-form topic chips (e.g. "Kubernetes", "OIDC"). */
+  tags?: string[]
+  /** Set to false to hide the project from the homepage without deleting it. */
+  featured?: boolean
+}
+
 export interface SiteConfig {
   site: string
   font: string
   title: string
   description: string
   author: string
+  /** Projects shown in the "Projects" section on the homepage. */
+  projects?: Project[]
   socialCardAvatarImage: string
   tags: string[]
   pageSize: number

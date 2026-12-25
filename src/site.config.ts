@@ -92,6 +92,57 @@ const config: SiteConfig = {
     bluesky: 'https://bsky.app/profile/hamzamasood.bsky.social',
     twitter: 'https://x.com/hamzamasoodx',
   },
+  // Projects shown in the "Projects" section on the homepage.
+  // Set `featured: false` on an entry to hide it without deleting it.
+  projects: [
+    {
+      name: 'oidc-anatomy',
+      description:
+        'An interactive, provider-agnostic Go workbench for dissecting OIDC and OAuth 2.0 flows end to end.',
+      repo: 'https://github.com/hamza-m-masood/oidc-anatomy',
+      language: 'Go',
+      tags: ['OIDC', 'OAuth 2.0', 'Security'],
+    },
+    {
+      name: 'goidc',
+      description:
+        'A lightweight, single-binary OpenID Connect provider in Go, built from scratch.',
+      repo: 'https://github.com/hamza-m-masood/goidc',
+      language: 'Go',
+      tags: ['OIDC', 'Identity'],
+    },
+    {
+      name: 'camunda-helm-toolkit',
+      description:
+        'An unofficial CLI toolkit for Camunda 8 Self-Managed Helm installs: bootstrap hardened configs, catch misconfigurations, and plan upgrades.',
+      repo: 'https://github.com/hamza-m-masood/camunda-helm-toolkit',
+      language: 'Go',
+      tags: ['Camunda', 'Kubernetes', 'Helm'],
+    },
+    {
+      name: 'example-controllers',
+      description:
+        'A collection of example Kubernetes controllers, from simple reconcilers to generated CRDs.',
+      repo: 'https://github.com/hamza-m-masood/example-controllers',
+      language: 'Go',
+      tags: ['Kubernetes', 'Controllers'],
+    },
+    {
+      name: 'hamza-shell-go',
+      description:
+        'A small Unix shell written in Go, built to understand process control, pipes and job management.',
+      repo: 'https://github.com/hamza-m-masood/hamza-shell-go',
+      language: 'Go',
+      tags: ['Go', 'Systems'],
+    },
+    {
+      name: 'homelab',
+      description: 'Configuration and infrastructure-as-code for my home lab.',
+      repo: 'https://github.com/hamza-m-masood/homelab',
+      language: 'HCL',
+      tags: ['Terraform', 'Homelab'],
+    },
+  ],
   // Configuration for Giscus comments.
   // To set up Giscus, follow the instructions at https://giscus.app/
   // You'll need a GitHub repository with discussions enabled and the Giscus app installed.

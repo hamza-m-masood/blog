@@ -1,0 +1,427 @@
+---
+/**
+ * ProjectShowcase
+ *
+ * A reusable, theme-aware card that presents an open-source project inside a
+ * blog post: repo link, tech stack, feature highlights, quickstart commands
+ * and reference endpoints.
+ *
+ * It reads the site's `--theme-*` CSS variables, so it follows whichever
+ * colour theme the reader has selected. Use it from an `.mdx` post:
+ *
+ *   import ProjectShowcase from '../../components/ProjectShowcase.astro'
+ *
+ *   <ProjectShowcase
+ *     name="OIDC Anatomy"
+ *     tagline="An interactive Go workbench for dissecting OIDC."
+ *     repo="https://github.com/hamza-m-masood/oidc-anatomy"
+ *     language="Go"
+ *     stack={['net/http', 'go-jwt-middleware', 'gorilla/sessions']}
+ *     highlights={[{ title: 'Traffic Inspector', body: '...' }]}
+ *     quickstart={[{ label: 'Run the API', command: 'go run ./cmd/api' }]}
+ *   />
+ */
+
+interface Highlight {
+  title: string
+  body: string
+}
+
+interface QuickstartItem {
+  label: string
+  command: string
+}
+
+interface EndpointItem {
+  method: string
+  path: string
+  note: string
+}
+
+interface LinkItem {
+  label: string
+  href: string
+}
+
+interface Props {
+  /** Project name, shown as the card title. */
+  name: string
+  /** One-line pitch, shown directly under the name. */
+  tagline: string
+  /** Optional longer paragraph describing the project. */
+  description?: string
+  /** Absolute URL to the source repository. */
+  repo: string
+  /** Primary implementation language, shown as a chip. */
+  language?: string
+  /** Additional tech-stack chips. */
+  stack?: string[]
+  /** Feature grid entries. */
+  highlights?: Highlight[]
+  /** Labelled shell commands for a quickstart block. */
+  quickstart?: QuickstartItem[]
+  /** Reference API endpoints, rendered as a compact list. */
+  endpoints?: EndpointItem[]
+  /** Footer links (docs, demo, RFCs, ...). */
+  links?: LinkItem[]
+}
+
+const {
+  name,
+  tagline,
+  description,
+  repo,
+  language,
+  stack = [],
+  highlights = [],
+  quickstart = [],
+  endpoints = [],
+  links = [],
+} = Astro.props
+
+const repoLabel = repo.replace(/^https?:\/\/(www\.)?github\.com\//, '')
+---
+
+<section class="ps" aria-label={`Project showcase: ${name}`}>
+  <header class="ps-head">
+    <p class="ps-eyebrow">Project</p>
+    <p class="ps-name">{name}</p>
+    <p class="ps-tagline">{tagline}</p>
+    {description && <p class="ps-desc">{description}</p>}
+
+    <div class="ps-actions">
+      <a class="ps-repo" href={repo} target="_blank" rel="noreferrer noopener">
+        <svg class="ps-gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+          ></path>
+        </svg>
+        {repoLabel}
+      </a>
+      {language && <span class="ps-chip ps-chip-lang">{language}</span>}
+      {stack.map((item) => <span class="ps-chip">{item}</span>)}
+    </div>
+  </header>
+
+  {
+    highlights.length > 0 && (
+      <div class="ps-grid">
+        {highlights.map((item) => (
+          <div class="ps-card">
+            <p class="ps-card-title">{item.title}</p>
+            <p class="ps-card-body">{item.body}</p>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    quickstart.length > 0 && (
+      <div class="ps-block">
+        <p class="ps-block-title">Quickstart</p>
+        <ol class="ps-quick">
+          {quickstart.map((item) => (
+            <li class="ps-step">
+              <span class="ps-step-label">{item.label}</span>
+              <pre class="ps-cmd"><code>{item.command}</code></pre>
+            </li>
+          ))}
+        </ol>
+      </div>
+    )
+  }
+
+  {
+    endpoints.length > 0 && (
+      <div class="ps-block">
+        <p class="ps-block-title">Reference endpoints</p>
+        <ul class="ps-endpoints">
+          {endpoints.map((item) => (
+            <li class="ps-endpoint">
+              <span class="ps-method" data-method={item.method}>
+                {item.method}
+              </span>
+              <code class="ps-path">{item.path}</code>
+              <span class="ps-note">{item.note}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+
+  {
+    links.length > 0 && (
+      <footer class="ps-foot">
+        {links.map((item) => (
+          <a class="ps-link" href={item.href} target="_blank" rel="noreferrer noopener">
+            {item.label}
+          </a>
+        ))}
+      </footer>
+    )
+  }
+</section>
+
+<style>
+  .ps {
+    --ps-border: color-mix(in oklab, var(--theme-accent) 30%, transparent);
+    --ps-panel: color-mix(in oklab, var(--theme-foreground) 5%, transparent);
+    --ps-panel-strong: color-mix(in oklab, var(--theme-foreground) 8%, transparent);
+
+    display: block;
+    margin: 2rem 0;
+    padding: 1.5rem;
+    border: 3px double var(--ps-border);
+    border-radius: 1rem;
+    background:
+      radial-gradient(
+        circle at top right,
+        color-mix(in oklab, var(--theme-accent) 9%, transparent),
+        transparent 55%
+      ),
+      var(--theme-background);
+    font-family: var(--theme-font), monospace;
+  }
+
+  .ps-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .ps-eyebrow {
+    margin: 0;
+    font-size: 0.7rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--theme-accent);
+  }
+
+  .ps-name {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--theme-heading2);
+  }
+
+  .ps-tagline {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--theme-foreground);
+  }
+
+  .ps-desc {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: color-mix(in oklab, var(--theme-foreground) 82%, transparent);
+  }
+
+  .ps-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .ps-repo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--theme-accent);
+    background: color-mix(in oklab, var(--theme-accent) 12%, transparent);
+    border: 1px solid var(--ps-border);
+    border-radius: 999px;
+    text-decoration: none;
+    transition:
+      background 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .ps-repo:hover {
+    background: color-mix(in oklab, var(--theme-accent) 22%, transparent);
+    transform: translateY(-1px);
+    text-decoration: none;
+  }
+
+  .ps-gh {
+    flex: none;
+  }
+
+  .ps-chip {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.72rem;
+    color: color-mix(in oklab, var(--theme-foreground) 85%, transparent);
+    background: var(--ps-panel-strong);
+    border-radius: 999px;
+  }
+
+  .ps-chip-lang {
+    color: var(--theme-cyan);
+  }
+
+  .ps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .ps-card {
+    padding: 0.9rem 1rem;
+    background: var(--ps-panel);
+    border: 1px solid color-mix(in oklab, var(--theme-foreground) 10%, transparent);
+    border-radius: 0.75rem;
+  }
+
+  .ps-card-title {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--theme-heading3);
+  }
+
+  .ps-card-body {
+    margin: 0.35rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: color-mix(in oklab, var(--theme-foreground) 82%, transparent);
+  }
+
+  .ps-block {
+    margin-top: 1.5rem;
+  }
+
+  .ps-block-title {
+    margin: 0 0 0.6rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--theme-accent);
+  }
+
+  .ps-quick {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ps-step {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .ps-step-label {
+    font-size: 0.78rem;
+    color: color-mix(in oklab, var(--theme-foreground) 75%, transparent);
+  }
+
+  .ps-cmd {
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    overflow-x: auto;
+    background: var(--theme-background);
+    border: 1px solid color-mix(in oklab, var(--theme-foreground) 12%, transparent);
+    border-radius: 0.6rem;
+  }
+
+  .ps-cmd code {
+    display: block;
+    padding: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    white-space: pre;
+    color: var(--theme-foreground);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+  }
+
+  .ps-endpoints {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ps-endpoint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.82rem;
+    background: var(--ps-panel);
+    border-radius: 0.5rem;
+  }
+
+  .ps-method {
+    flex: none;
+    width: 3.4rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--theme-green);
+  }
+
+  .ps-method[data-method='POST'] {
+    color: var(--theme-yellow);
+  }
+
+  .ps-method[data-method='DELETE'] {
+    color: var(--theme-red);
+  }
+
+  .ps-path {
+    padding: 0;
+    font-size: 0.82rem;
+    color: var(--theme-foreground);
+    background: transparent;
+    border: none;
+  }
+
+  .ps-note {
+    flex: 1 1 12rem;
+    color: color-mix(in oklab, var(--theme-foreground) 70%, transparent);
+  }
+
+  .ps-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid color-mix(in oklab, var(--theme-foreground) 12%, transparent);
+  }
+
+  .ps-link {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    color: var(--theme-link);
+    background: var(--ps-panel);
+    border-radius: 0.5rem;
+    text-decoration: none;
+  }
+
+  .ps-link:hover {
+    background: var(--ps-panel-strong);
+    text-decoration: underline;
+  }
+</style>
