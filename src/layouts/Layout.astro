@@ -13,9 +13,12 @@ interface Props {
   description?: string
   tags?: string[]
   author?: string
+  datePublished?: Date
+  dateModified?: Date
 }
 
-const { title, description, tags, author } = Astro.props
+const { title, description, tags, author, datePublished, dateModified } =
+  Astro.props
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href.replace(/\/$/, '') // Remove trailing slash for consistency
 const pageType = Astro.url.pathname.startsWith('/posts') ? 'article' : 'website'
 const pageTitle = title ? `${title} - ${siteConfig.title}` : siteConfig.title
@@ -111,6 +114,44 @@ for (const [themeId, themeStyles] of Object.entries(resolvedThemes)) {
   cssLines.push(`}`)
 }
 let generatedCss: string = cssLines.join('\n')
+
+// JSON-LD structured data for rich search results.
+const socialLinks = Object.values(siteConfig.socialLinks).filter(
+  (url): url is string => typeof url === 'string',
+)
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: siteConfig.title,
+    url: siteConfig.site,
+    description: siteConfig.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: siteConfig.author,
+    url: siteConfig.site,
+    sameAs: socialLinks,
+  },
+]
+if (pageType === 'article') {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description: pageDescription,
+    image: pageImage,
+    url: pageUrl,
+    keywords: pageKeywords,
+    author: { '@type': 'Person', name: pageAuthor, url: siteConfig.site },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+    ...(datePublished && { datePublished: datePublished.toISOString() }),
+    ...((dateModified ?? datePublished) && {
+      dateModified: (dateModified ?? datePublished)!.toISOString(),
+    }),
+  })
+}
 ---
 
 <!doctype html>
@@ -149,6 +190,7 @@ let generatedCss: string = cssLines.join('\n')
       href={new URL('rss.xml', Astro.site)}
     />
     <title>{pageTitle}</title>
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <style is:global define:vars={baseCssVars}></style>
     <style is:inline set:html={generatedCss}></style>
     {themeMode === 'light-dark-auto' && <LightDarkAutoThemeLoader />}
