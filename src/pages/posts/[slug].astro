@@ -59,6 +59,22 @@ if (postData.series) {
 }
 const showSeries = series && series.entries.length > 1
 
+// Related posts: top 3 non-series posts sharing the most tags with this post
+let relatedPosts: CollectionEntry<'posts'>[] = []
+if (postData.tags && postData.tags.length > 0) {
+  const postTags = new Set(postData.tags)
+  relatedPosts = sortedPosts
+    .filter((p) => p.id !== post.id && p.id !== prev?.id && p.id !== next?.id)
+    .map((p) => ({
+      post: p,
+      score: (p.data.tags || []).filter((t) => postTags.has(t)).length,
+    }))
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((s) => s.post)
+}
+
 let tags: Collation<'posts'>[] | undefined
 if (postData.tags && postData.tags.length > 0) {
   const tagsGroup = await TagsGroup.build(sortedPosts)
@@ -71,6 +87,8 @@ if (postData.tags && postData.tags.length > 0) {
   description={postData.description}
   author={postData.author}
   tags={postData.tags}
+  datePublished={postData.published}
+  dateModified={postData.updated}
 >
   <article class="max-w-full py-7.5" data-pagefind-body>
     {
@@ -140,6 +158,16 @@ if (postData.tags && postData.tags.length > 0) {
         {next && <PostPreview post={next} />}
       </section>
     ) : null
+  }
+  {
+    relatedPosts.length > 0 && (
+      <section>
+        <DividerText text="Related Posts" />
+        {relatedPosts.map((relatedPost) => (
+          <PostPreview post={relatedPost} />
+        ))}
+      </section>
+    )
   }
   {
     siteConfig.giscus && (
