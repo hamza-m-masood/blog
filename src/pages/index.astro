@@ -9,6 +9,7 @@ import HomeBanner from '~/components/HomeBanner.astro'
 import siteConfig from '~/site.config'
 import TagsSection from '~/components/TagsSection.astro'
 import SeriesSection from '~/components/SeriesSection.astro'
+import ProjectsSection from '~/components/ProjectsSection.astro'
 
 const home = await getCollection('home')
 let HomeContent
@@ -35,6 +36,14 @@ const postsHaveSeries = sortedPosts.some((post) => post.data.series)
       <HomeBanner avatarImage={homeAvatarImage} githubCalendar={homeGithubCalendar}>
         <HomeContent />
       </HomeBanner>
+    )
+  }
+  {
+    siteConfig.projects && siteConfig.projects.length > 0 && (
+      <section>
+        <BlockHeader>Projects</BlockHeader>
+        <ProjectsSection />
+      </section>
     )
   }
   {
