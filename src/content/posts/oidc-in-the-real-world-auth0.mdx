@@ -31,11 +31,63 @@ Provider of choice will be [Auth0](https://auth0.com/). We will show how
 Auth0 can act as both an Authorization Server (issuing Access Tokens) and
 an OpenID Provider (issuing ID Tokens).
 
-The code that we will use for creating a sample client and Protected
-Resource to connect to Auth0 is hosted in this
-[GitHub repository](https://github.com/hamza-m-masood/tinyid). Don't worry
-if the code doesn't make sense yet! We will go through each section in
-detail. The code is written in Golang.
+## Prerequisites
+
+1. OAuth and OIDC fundamentals: If you need a refresher, check out the
+   [previous posts](/series/oauth-simplified) in the blog series.
+2. Sessions and cookies: A session is the memory a server builds on top of
+   stateless HTTP. To hold that state, we use a signed, client-side browser
+   session cookie. The
+   [MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies)
+   are a good resource on storing the browser session in a cookie.
+3. Security basics: How the `state` parameter defends against
+   [CSRF](provide link from blog) in an OAuth context, and how [HMAC
+   signing](provide link from blog) uses a secret to sign tokens. Tokens
+   should also never be exposed to the browser or written to logs.
+4. Go fundamentals: It's quite easy to develop a basic understanding of
+   Golang if you have prior programming experience. If you want to ramp up
+   quickly in Go fundamentals, then I recommend this YouTube series, which
+   I really love:
+   [YouTube series by Matthew Holiday](https://www.youtube.com/watch?v=iDQAZEJK8lI&list=PLoILbKo9rG3skRCj37Kn5Zj803hhiuRK6)
+
+## What Is Auth0?
+
+Auth0 is an all-in-one authentication and authorization platform. We will
+use it as our Identity Provider. Auth0 is used by multiple companies all
+around the world.
+
+### Auth0 Features
+
+Auth0 can do a lot of things, such as universal login (sso), creating
+forms, and various attack protections. The features that we are most
+interested in relate to how Auth0 can be treated as an Identity Provider.
+Here are the features from Auht0 that we will use:
+
+- Client Registration: Gives you a client ID and client secret. Also lets
+  you specify the callback URLs that will registered in order to send the
+  user back to the client.
+- Authorization Code + PKCE: Auth0 supports the [authorization code
+  flow](insert link). And also supports PKCE by generating the
+  `code_challenge` and `code_verifier`.
+- Authorization Server Metadata: It is possible to get the metadata of
+  Auth0 by sending a request to `/.well-known/openid-configuration`
+- OIDC: Auth0 supports the OIDC protocol on top the OAuth 2.0. Auth0 will
+  send an Identity Token alongide the Access Token.
+- Refresh Tokens: The Refresh Token grant type is support by Auth0. A
+  Refresh Token will be sent alongside The Access Token and ID Token.
+- Token introspection and revocation: It is possible to do perform [token
+  introspection](insert blog anchor link here), and [token
+  reovcation](insert blog anchor link here) on Auth0.
+- User authentication: It's possible to perform the "sign in with Google"
+  option through Auth0.
+
+## Preparing Auth0
+
+Let's figure out what we need to configure in Auth0 in order to have it be
+a fully functioning OIDC Identity Provider and serve all the features
+mentioned above.
+
+## What Is OIDC Anatomy?
 
 <ProjectShowcase
   name="OIDC Anatomy"
@@ -79,40 +131,11 @@ detail. The code is written in Golang.
   ]}
 />
 
-## Prerequisites
-
-1. OAuth and OIDC fundamentals: If you need a refresher, check out the
-   [previous posts](/series/oauth-simplified) in the blog series.
-2. Sessions and cookies: A session is the memory a server builds on top of
-   stateless HTTP. To hold that state, we use a signed, client-side browser
-   session cookie. The
-   [MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies)
-   are a good resource on storing the browser session in a cookie.
-3. Security basics: How the `state` parameter defends against
-   [CSRF](provide link from blog) in an OAuth context, and how [HMAC
-   signing](provide link from blog) uses a secret to sign tokens. Tokens
-   should also never be exposed to the browser or written to logs.
-4. Go fundamentals: It's quite easy to develop a basic understanding of
-   Golang if you have prior programming experience. If you want to ramp up
-   quickly in Go fundamentals, then I recommend this YouTube series, which
-   I really love:
-   [YouTube series by Matthew Holiday](https://www.youtube.com/watch?v=iDQAZEJK8lI&list=PLoILbKo9rG3skRCj37Kn5Zj803hhiuRK6)
-
-## What Is Auth0?
-
-Auth0 is an all-in-one authentication and authorization platform. We will
-use it as our Identity Provider. Auth0 is used by multiple companies all
-around the world.
-
-### Auth0 Features
-
-Auth0 can do a lot of things. The features that we are most interested in
-relate to how Auth0 can be treated as an Identity Provider. Here are the
-features that we will use:
-
-## What Is OIDC Anatomy?
-
-## Preparing Auth0
+OIDC anatomy is a project I created which includes the client and Protected
+Resource. The client is able to connect to Auth0. This project focuses on
+the Authorization Code Flow grant. You can simulate breaking the OAuth flow
+through a CSRF attack or a change in the Access Token and see what happens
+as a result when the correct guardrails are taken place.
 
 ## Configuring OIDC Anatomy
 
