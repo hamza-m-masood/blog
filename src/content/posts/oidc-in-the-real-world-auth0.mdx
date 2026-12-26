@@ -291,16 +291,23 @@ items in the list one by one.
 
 :::
 
-- GET `/login`: This is when you clicked on Sign in with OIDC. You were
-  sent to Auth0 in order to input your email and password, or sign in with
-  your other profiles, such as sign in with Google. After logging in you
-  had a choice of delegating your authorizations to the client.
-- GET `/callback`: Once you accepted the delegation of your authorizations
-  to the client, you were sent back to the client. The client received the
-  Authorization Code.
-- GET `/oauth/token`: The
+### GET /login:
 
-### Requesting Tokens
+This request occurs only on the frontchannel. This is when you clicked on
+Sign in with OIDC. The request was sent to your client on `localhost:3000`
+
+The client then redirected (`307 Temporary Redirect`) you to Auth0 in order
+to input your email and password, or sign in with your other profiles, such
+as sign in with Google. After logging in you had a choice of delegating
+your authorizations to the client and you saw the consent screen above on
+Auth0.
+
+### GET /callback
+
+Once you accepted the delegation of your authorization to the client, you
+were sent back to the client. The client received the Authorization Code.
+
+### GET `/oauth/token`: The
 
 ### Validating the ID Token
 
