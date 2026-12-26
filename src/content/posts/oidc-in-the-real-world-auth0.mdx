@@ -233,9 +233,72 @@ Let's fire up OIDC Anatomy and see the live requests.
 
 ## Running the OIDC Flow
 
-```bash
-mitmweb --listen-port 8080 -s modify_token.py
-```
+:::note
+
+Before running anything below, make sure you have the `.env` file with the
+configuration listed above.
+
+:::
+
+To start the Client, run the command `go run .` in the parent directory.
+
+To start the Protected Resource run the command `go run .` in the `cmd/api`
+directory.
+
+:::proudDuck
+
+Okay! I have both servers running. I have a Client and Protected Resource.
+Now what? How can I see the OIDC flow that we just talked about?
+
+:::
+
+To start the flow mentioned in the previous section, go to
+`http://localhost:3000/`
+
+You will land on the login page with the **HTTP Traffic Inspector** running
+live and waiting. No exchanges have been captured yet — the inspector fills
+up as soon as you start the flow.
+
+![HTTP Traffic Inspector waiting for the first exchange](../images/oidc-inspector-start.webp "The live HTTP Traffic Inspector before the flow starts")
+
+:::proudDuck
+
+Cool!!
+
+:::
+
+Now click the button on the top right (Sign in with OIDC) in order to
+initiate step 1 of the flow. You can login with the same user your used
+when setting up Auth0.
+
+After loggin in you will see a screen like this:
+
+![Auth0 Authorize App consent screen](../images/auth0-authorize-app.webp "The Auth0 consent screen asking to authorize the app")
+
+My tenant name is `hamzamasood`. Your tenant name will be different. This
+screen is simply Auth0 asking if you are happy to delegate your
+authorizations to the Client that you started locally.
+
+Once approved, you will be brought back to the initial screen with multiple
+items added to the list.
+
+![HTTP Traffic Inspector showing the captured OIDC exchanges](../images/oidc-flow-exchanges.webp "The frontchannel and backchannel exchanges captured during the flow")
+
+:::starEyesMe
+
+Nice work! You just implemented your first OIDC flow! Let's go through the
+items in the list one by one.
+
+:::
+
+- GET `/login`: This is when you clicked on Sign in with OIDC. You were
+  sent to Auth0 in order to input your email and password, or sign in with
+  your other profiles, such as sign in with Google. After logging in you
+  had a choice of delegating your authorizations to the client.
+- GET `/callback`: Once you accepted the delegation of your authorizations
+  to the client, you were sent back to the client. The client received the
+  Authorization Code.
+- GET `/oauth/token`: The
 
 ### Requesting Tokens
 
