@@ -171,42 +171,65 @@ as a result when the correct guardrails are taken place.
 
 ## Configuring OIDC Anatomy
 
+Clone the project:
+
+```
+git clone https://github.com/hamza-m-masood/oidc-anatomy.git
+```
+
+It is possible to configure the project by adding a `.env` file in the
+parent repo. Here are the contents that go into your `.env` file:
+
+```
+AUTH0_DOMAIN="<tenant>.eu.auth0.com"
+OIDC_CLIENT_ID=<Client ID>
+OIDC_CLIENT_SECRET=<Client Secret>
+SESSION_SECRET=<a long random string>
+OIDC_AUDIENCE=https://myapp-api
+OIDC_CALLBACK_URL=http://localhost:3000/callback
+API_PORT="8081" # the port for the protected resource
+API_REQUIRED_SCOPE="read:messages"
+CORS_ALLOWED_ORIGIN="http://localhost:3000"
+```
+
 ## The Auth Flow
 
-Here are the OIDC elements:
-
-- OAuth Client (Relying Party): Our custom
-  [Golang app](https://github.com/hamza-m-masood/sample-oauth-client).
-- OAuth Authorization Server (Identity Provider):
-  [Auth0](https://auth0.com/)
-- Protected Resource: A simple API, that accepts and validates the Access
-  Token.
-
-:::confusedDuck
-
-Where is the Protected Resource?
-
-:::
-
-For the sake of simplicity, I will not include another application that
-will act as the Protected Resource. It is not necessary for understanding
-the OIDC flow. The Protected Resource simply accepts and validates an
-Access Token. Almost all of the complexity lies in obtaining that Access
-Token, which is what we will focus on here.
-
-:::me
-
-Stay tuned for the next blog post, where we will dive deep into how OIDC is
-implemented in an enterprise application instead of creating a simple
-Golang client.
-
-:::
-
-Here is the auth flow that we will try to develop:
+Here is the OIDC flow that we will try to run:
 
 ![OIDC flow](../images/oidc-flow.webp)
 
-1.
+1. The user logs in to the Client and is redirected to Auth0. Once the user
+   is logged in the Client makes a request to `/authorize` in order to get
+   the Authorization Code. The state parameter is generated and included in
+   this request.
+2. Auth0 redirects the user back to the Client through `/callback` that we
+   defined above. Auth0 includes the Authorization Code and the state
+   parameter.
+3. The client make a **back channel** request to `/oauth/token`, in order
+   to get an Access Token, ID Token, and Refresh Token.
+4. The Client sends a **back channel** request to the Protected Resource
+   with the signed JWT Access Token.
+5. The Protected Resource confirms that the Access Token is actually signed
+   by Auth0 by first grabbing the public signing keys from Auth0 and then
+   verifying the Access Token.
+
+:::cryingDuck
+
+This is too much theory!!! I want to see this practice!
+
+:::
+
+:::me
+
+Let's fire up OIDC Anatomy and see the live requests.
+
+:::
+
+:::dabMe{align="right"}
+
+[We'll do it live!!](https://www.youtube.com/watch?v=vu2NK5REvWM)
+
+:::
 
 ## Running the OIDC Flow
 
