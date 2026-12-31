@@ -54,6 +54,11 @@ const config: SiteConfig = {
       url: 'https://github.com/hamza-m-masood',
       external: true,
     },
+    {
+      name: 'X',
+      url: 'https://x.com/hamzamasoodx',
+      external: true,
+    },
   ],
   // The theming configuration for the site.
   themes: {
