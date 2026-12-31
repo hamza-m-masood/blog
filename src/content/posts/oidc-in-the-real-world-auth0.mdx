@@ -124,7 +124,7 @@ to configure our Client and Protected Resource!
 <ProjectShowcase
   name="OIDC Anatomy"
   tagline="An interactive, provider-agnostic Go workbench for dissecting OIDC and OAuth 2.0 flows end to end."
-  description="Two small Go servers: an OIDC web client that runs the Authorization Code Flow with PKCE, and a protected resource. The API validates JWT access tokens against the provider's discovered JWKS. A built-in traffic inspector captures every frontchannel and backchannel request so you can watch the flow as it happens."
+  description="Three small Go programs: an OIDC web client on :3000 that runs the Authorization Code Flow with PKCE, a protected resource API on :8080 that validates JWT access tokens against the provider's discovered JWKS, and a standalone traffic observer on :4000 that captures every frontchannel and backchannel exchange so you can watch the flow as it happens."
   repo="https://github.com/hamza-m-masood/oidc-anatomy"
   language="Go"
   stack={["net/http", "go-jwt-middleware/v3", "gorilla/sessions"]}
@@ -135,19 +135,19 @@ to configure our Client and Protected Resource!
     },
     {
       title: "ID Token verification",
-      body: "The id_token signature is checked against the discovered JWKS URI, then the issuer, audience, and expiry claims are validated per OIDC Core.",
+      body: "The id_token signature is checked against the discovered jwks_uri, then the issuer, audience, nonce, and expiry claims are validated per OIDC Core.",
     },
     {
       title: "Protected Resource API",
-      body: "A separate server that trusts only the issuer and audience, discovers the JWKS, and enforces scope or RBAC permissions.",
+      body: "A separate server that trusts only the issuer and audience, discovers the JWKS, and enforces scope, scp, or RBAC permissions.",
     },
     {
-      title: "Live Traffic Inspector",
-      body: "Frontchannel (browser) and backchannel (server-to-server) HTTP exchanges are captured and streamed into the UI.",
+      title: "Live Traffic Observer",
+      body: "A standalone server on :4000 streams every frontchannel (browser) and backchannel (server-to-server) HTTP exchange into a live UI.",
     },
     {
       title: "Token & Attack Lab",
-      body: "Refresh tokens, replay a spent authorization code, tamper with a token, and drop a required scope to see each failure mode.",
+      body: "Refresh tokens, replay a spent authorization code, tamper with a token, break state or nonce, and drop a required scope to see each failure mode.",
     },
     {
       title: "Server-side token vault",
@@ -168,6 +168,14 @@ Resource. The client is able to connect to Auth0. This project focuses on
 the Authorization Code Flow grant. You can simulate breaking the OAuth flow
 through a CSRF attack or a change in the Access Token and see what happens
 as a result when the correct guardrails are taken place.
+
+### **API & Attack Lab**
+
+todo talk about this page
+
+### **Traffic Observer**
+
+todo talk about this page
 
 ## Configuring OIDC Anatomy
 
@@ -190,6 +198,7 @@ OIDC_CALLBACK_URL=http://localhost:3000/callback
 API_PORT="8081" # the port for the protected resource
 API_REQUIRED_SCOPE="read:messages"
 CORS_ALLOWED_ORIGIN="http://localhost:3000"
+OBSERVER_URL=http://localhost:4000
 ```
 
 ## The Auth Flow
@@ -240,15 +249,21 @@ configuration listed above.
 
 :::
 
-To start the Client, run the command `go run .` in the parent directory.
+To start the Client, Protected Resource, and the Observer run the command
+`make run` in the parent directory.
 
-To start the Protected Resource run the command `go run .` in the `cmd/api`
-directory.
+You should see the following output:
+
+```bash
+ ❯ make run
+client :3000 | observer :4000 | protected API :8080 — config from .env
+```
 
 :::proudDuck
 
-Okay! I have both servers running. I have a Client and Protected Resource.
-Now what? How can I see the OIDC flow that we just talked about?
+Okay! I have all three servers running. I have a Client, a Protected
+Resource, the Observer. Now what? How can I see the OIDC flow that we just
+talked about?
 
 :::
 
@@ -275,7 +290,7 @@ After loggin in you will see a screen like this:
 
 ![Auth0 Authorize App consent screen](../images/auth0-authorize-app.webp "The Auth0 consent screen asking to authorize the app")
 
-My tenant name is `hamzamasood`. Your tenant name will be different. This
+My tenant name is `test-tenant`. Your tenant name will be different. This
 screen is simply Auth0 asking if you are happy to delegate your
 authorizations to the Client that you started locally.
 
@@ -291,35 +306,267 @@ items in the list one by one.
 
 :::
 
-### GET /login:
+### OIDC Discovery
+
+**GET /.well-known/openid-configuration**<br/> Client ➡️ Authorization
+Server<br/> FRONT CHANNEL
+
+This is the first call that is made before you even login. It is the client
+asking the OIDC Provider to give the relevant details the client needs in
+order to performt he OIDC flow correctly. For exmple, the client needs to
+know the supported scopes that it can request.
+
+For all the full list of info Auth0 sends over, have a look at the incoming
+response tab.
+
+### Authorization Redirect
+
+**GET /login**<br/> Browser ➡️ Client <br/>FRONT CHANNEL
 
 This request occurs only on the frontchannel. This is when you clicked on
 Sign in with OIDC. The request was sent to your client on `localhost:3000`
 
-The client then redirected (`307 Temporary Redirect`) you to Auth0 in order
-to input your email and password, or sign in with your other profiles, such
-as sign in with Google. After logging in you had a choice of delegating
-your authorizations to the client and you saw the consent screen above on
-Auth0.
+This call was made so the client coul redirect (`307 Temporary Redirect`)
+you to Auth0 in order to input your email and password, or sign in with
+your other profiles, such as sign in with Google. After logging in you had
+a choice of delegating your authorizations to the client and you saw the
+consent screen above on Auth0.
 
-### GET /callback
+The client sent redirected you to Auth0
+
+### Authorization Callback
+
+**GET /callback**<br/> Authorization Serve ➡️ Browser ➡️ Client<br/>FRONT
+CHANNEL
 
 Once you accepted the delegation of your authorization to the client, you
-were sent back to the client. The client received the Authorization Code.
+were sent back to the client by the Authorization Server. The client
+receives the Authorization Code on the redirect. Now the client can finally
+send a direct call to the Authorization Server to request for an Access
+Token and an ID Token.
 
-### GET `/oauth/token`: The
+### Token Exchange
 
-### Validating the ID Token
+**POST /oauth/token**<br/> client ➡️ Authorization Server
 
-### Calling the Protected API
+The Client can now send a direct request to the Authorization Server in
+order to receive an Access Token and an ID Token. The client sends the
+following information in order to receive the tokens:
+
+- Client ID
+- Client Secret
+- Authorization Code
+- Code Verifier (if PKCE is enabled)
+- Grant Type (Authorization Code grant type)
+- Redirect URI
+
+If the client gets a successful response, here are the tokens that it will
+receive:
+
+- Access Token
+- ID Token
+- Refresh Token (If you have `offline_access` enabled on Auth0)
+
+### Grabbing JWKS Public Keys
+
+**GET /.well-known/jwks.json**
+
+The client grabs the public keys from the Authorization Server and checks
+if the ID Token it received is valid and has not been tampered with. Have a
+look at the response body if you would like to look at the information that
+the Authorization Server sends back.
+
+:::thinkMe
+
+Remember from the previous [OIDC blog](insert link here). The Client has no
+business parsing the Access Token. It only needs to parse the ID Token.
+
+:::
+
+### UserInfo Lookup
+
+**GET /userinfo**
+
+Now that the client has confirmed the ID Token is valid, it can send a
+request to the Identity Provider to get information about the user. This is
+in hopes of presenting the user information to the user when the user
+accesses the `/user` endpoint.
+
+### User Page
+
+**GET /user**
+
+Once the Client gets the user information from the Identity Provider with
+the ID Token, the client is then able to display user inforomation so the
+experience can feel more personalized.
+
+![The /user page rendering the verified profile claims stored in the server-side session](../images/oidc-user-page.webp "The /user profile page after a successful OIDC login")
+
+:::cameraDuck
+
+Very nice! The client can take a snapshot of user information thanks to the
+OIDC protocol.
+
+:::
+
+:::me
+
+Let's now try to get the client to make a request to the Protected Resource
+
+:::
+
+## Continuing the OAuth Flow
+
+The ID Token has served it's purpose. The `/user` endpoint that we see
+above is now more personalized. The next step is to use the Access Token in
+order to access the protected resource through the client by using the
+deleagated authorizations from the user.
+
+In the above screenshot you see `Open the API & Attack Lab`. When clicked
+you will be brought to a new UI that allows you to send requests to the
+Protected Resource, among other things that we will get into. For now let's
+focus on the Protected Resource calls.
+
+### Protected Resource Public API
+
+**GET /api/public**<br/> client ➡️ Protected Resource <br/>BACKCHANNEL
+
+This is a public endpoint on the Protected Resource that anyone can send a
+request to. It will always be accepted.
+
+Here is the response:
+
+```json
+{
+  "message": "Hello from a public endpoint! No access token is required.",
+  "protected": false
+}
+```
+
+in the Traffic Observer, you are able to clearly see that there was no
+Access Token sent for this call.
+
+### Protected Resource Private API
+
+**GET /api/private**
+
+As you can see from the traffic observer list. The client sends an Access
+Token in the form of a JWT token.
+
+:::note
+
+There is a decode JWT Token button underneath the Headaers section. Try to
+see what the client included in the Access Token.
+
+:::
+
+Notice that there are no scopes related to the Protected Resource in the
+Access Token. Only OIDC specific scopes exist, which have already been
+taken advantage of by getting the user info. This is because this specific
+endpoint works with and access token and no scopes are necessary.
+
+Before the Protected Resource, accepts the Access Token, it does a series
+of checks. One of the most important checks that it does is seeing if the
+Access Token was issued from the Authorization Server and if it was
+tampered with. Both can be confirmed by simply verifying the sign with the
+public key of the Authorization Server.
+
+As you can see, the Protected Resource would query the
+`/.well-known/jwks.json` endpoint, and grab the public key. The confirm the
+signature of the Access Token.
+
+Here is the expected message in the response body that you can see from the
+`Responses` section:
+
+```json
+{
+  "message": "Hello from a private endpoint! Your access token is valid.",
+  "protected": true
+}
+```
+
+### Protected Resource Scoped Private API
+
+As you can guess from the name, the Protected Resource will only accept an
+Access Token that has the specific scope that it is looking for. In this
+case the scope that the Protected Resource is looking for in the Access
+Token is called `read:messages`.
+
+This is what the response looks like when the client sends a a request to
+`/api/private-scoped` with the same token as above:
+
+```json
+{
+  "error": "insufficient_scope",
+  "granted_permissions": [],
+  "granted_scopes": ["openid", "profile", "email", "offline_access"],
+  "message": "Access token is valid, but does not contain the required scope or permission.",
+  "required_scope": "read:messages"
+}
+```
+
+:::dabMe
+
+You just walked through a practical example of the entire OIDC flow from
+start to finish! Congratulations!!
+
+:::
 
 ## Intercepting the OIDC Flow
 
+:::me
+
+Now let's look at some ways in which we can break and intercept the OIDC
+flow.
+
+:::
+
+:::attackerDuck
+
+Hehee!! My time to shine!
+
+:::
+
+Let's first look at the entire OIDC flow including the call to the
+Protected Resource. Hopefully all of these network calls make sense to you
+by now:
+
 ![OIDC network calls](../images/oidc-network-calls.webp)
+
+On the login page, you should see certain options that can modify the OIDC
+flow. You can then observe these changes through the traffic observer.
+Let's walk through some changes that try to act in a malicious way.
 
 ### Simulating a CSRF Attack
 
-### Changing the Access Token In-Flight
+On the login page, you should see a checkbox saying `Break state`. This
+will result in the state being tampered with when the Identity Provider
+tries to send back the user to the client via the redirect URI.
+
+As an exercise, go into the traffic observer and try to see the state
+change when this option is selected.
+
+Here is the http response message that is given by the client when it
+notices a state change.
+
+```
+The state query parameter returned on /callback did not match the state stored in the client session. Token exchange was aborted.
+```
+
+### Break the Nonce
+
+On the login page, you should see a checkbox saying `Break nonce`. This
+will result in the nonce being tampered with when the Identity Provider to
+send the ID Token. The ID Token will be rejected by the client.
+
+As an exercise, try to enable the checkbox and see the nonce change through
+the traffic observer.
+
+Here is the response from the client:
+
+```
+The nonce inside the ID token did not match the nonce this client sent on the /authorize redirect. Login was aborted so a replayed ID token cannot be accepted.
+```
 
 ## Troubleshooting
 
