@@ -4,8 +4,8 @@ published: 2026-12-20
 draft: true
 description:
   "Put Parts 1 to 7 to work against a real OpenID Provider: run the
-  Authorization Code Flow with PKCE against Auth0, verify the ID Token
-  against its JWKS, and call a protected API with the resulting JWT."
+  Authorization Code Flow with PKCE on Auth0, validate the ID Token against
+  its JWKS, and call a protected API."
 tags: ["OAuth", "OIDC", "Auth0", "Security", "Authentication"]
 series: "OAuth Simplified"
 toc: true
@@ -21,93 +21,137 @@ It's finally time to put all that theory into practice!
 
 :::
 
-Over the past seven posts we built up OAuth 2.0 from first principles, then
-extended it with authentication using OpenID Connect. Every example so far
-has been a diagram or a `curl` snippet. In this post we wire all of it
-together against a **real OpenID Provider**.
+Over the past posts, we have gone from learning the very basics of OAuth
+2.0 all the way to extending the protocol by introducing authentication
+with OIDC.
 
-The provider of choice is [Auth0](https://auth0.com/). Auth0 plays two
-roles at once: it acts as the **Authorization Server** that issues Access
-Tokens, and as the **OpenID Provider** that issues ID Tokens. The
-application we point at it is a project I built specifically for this
-series.
+In this blog post, we will go into detail on how to create a very simple
+OAuth client to communicate with an Identity Provider. The Identity
+Provider of choice will be [Auth0](https://auth0.com/). We will show how
+Auth0 can act as both an Authorization Server (issuing Access Tokens) and
+an OpenID Provider (issuing ID Tokens).
 
-Here is the quick recap of where we have been:
+## Prerequisites
 
-- [Part 1 - Introduction to OAuth](/posts/introduction-to-oauth): why OAuth
-  exists, and the four components it introduces.
-- [Part 2 - The OAuth Client](/posts/oauth-client): redirects, the front
-  channel vs. the back channel, and the `state` parameter.
-- [Part 3 - The OAuth Protected Resource](/posts/oauth-protected-resource):
-  scope and token introspection.
-- [Part 4 - The OAuth Authorization Server](/posts/oauth-authorization-server):
-  client registration, PKCE, and the endpoints behind the flow.
-- [Part 5 - OAuth Grant Types](/posts/oauth-grant-types): when to reach for
-  Authorization Code, Client Credentials, and the rest.
-- [Part 6 - OAuth Access Token](/posts/oauth-access-token): opaque vs. JWT
-  tokens, signing with HS256 and RS256, and JWKS.
-- [Part 7 - OpenID Connect](/posts/openid-connect): the ID Token, `nonce`,
-  `aud`, `azp`, and how OIDC turns OAuth into authentication.
+1. OAuth and OIDC fundamentals: If you need a refresher, check out the
+   [previous posts](/series/oauth-simplified) in the blog series.
+2. Sessions and cookies: A session is the memory a server builds on top of
+   stateless HTTP. To hold that state, we use a signed, client-side browser
+   session cookie. The
+   [MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies)
+   are a good resource on storing the browser session in a cookie.
+3. Security basics: How the `state` parameter defends against
+   [CSRF](provide link from blog) in an OAuth context, and how [HMAC
+   signing](provide link from blog) uses a secret to sign tokens. Tokens
+   should also never be exposed to the browser or written to logs.
+4. Go fundamentals: It's quite easy to develop a basic understanding of
+   Golang if you have prior programming experience. If you want to ramp up
+   quickly in Go fundamentals, then I recommend this YouTube series, which
+   I really love:
+   [YouTube series by Matthew Holiday](https://www.youtube.com/watch?v=iDQAZEJK8lI&list=PLoILbKo9rG3skRCj37Kn5Zj803hhiuRK6)
 
-## What we are building
+## What Is Auth0?
 
-To make this concrete I built **OIDC Anatomy**, a small Go workbench that
-dissects an OIDC flow end to end. It is deliberately _not_ a framework
-demo: it is two plain Go servers and a browser UI that show you every HTTP
-hop, every token, and every claim.
+Auth0 is an all-in-one authentication and authorization platform. We will
+use it as our Identity Provider. Auth0 is used by multiple companies all
+around the world.
+
+### Auth0 Features
+
+Auth0 can do a lot of things, such as universal login (sso), creating
+forms, and various attack protections. The features that we are most
+interested in relate to how Auth0 can be treated as an Identity Provider.
+Here are the features from Auht0 that we will use:
+
+- Client Registration: Gives you a client ID and client secret. Also lets
+  you specify the callback URLs that will registered in order to send the
+  user back to the client.
+- Authorization Code + PKCE: Auth0 supports the [authorization code
+  flow](insert link). And also supports PKCE by generating the
+  `code_challenge` and `code_verifier`.
+- Authorization Server Metadata: It is possible to get the metadata of
+  Auth0 by sending a request to `/.well-known/openid-configuration`
+- OIDC: Auth0 supports the OIDC protocol on top the OAuth 2.0. Auth0 will
+  send an Identity Token alongide the Access Token.
+- Refresh Tokens: The Refresh Token grant type is support by Auth0. A
+  Refresh Token will be sent alongside The Access Token and ID Token.
+- Token introspection and revocation: It is possible to do perform [token
+  introspection](insert blog anchor link here), and [token
+  reovcation](insert blog anchor link here) on Auth0.
+- User authentication: It's possible to perform the "sign in with Google"
+  option through Auth0.
+
+## Preparing Auth0
+
+I will not list out all the steps required in great detail because you can
+simply ask AI to do all these steps for you. I will just list out all the
+configurations required in order to get Auth0 working with OIDC Anatomy,
+which we will talk about in the next section.
+
+Here is (at a high-level) everything you need to configure:
+
+- Tenant - You will have to create a tenant in order to specify the issuer
+  URL in this format: `https://<tenant>.auth0.com/`
+- Application - You need to create an application which will act as your
+  client/relying party. Here is the configuration for the application:
+  - **Type**: Regular Web Application
+  - **Allowed Callback URLs**: `http://localhost:3000/callback`
+  - **Allowed Logout URLs**: `http://localhost:3000` — required, or the
+    RP-Initiated Logout will refuse to redirect back
+  - **Grant Types**: tick Authorization Code and Refresh Token. Untick
+    Implicit/Password
+  - **Copy Client ID / Client Secret** → `OIDC_CLIENT_ID` and
+    `OIDC_CLIENT_SECRET`
+- API - This is registering your Protected Resource. Here is the
+  configuration for the API:
+  - **Identifier**: `https://myapp-api`
+  - **Signing Algorithm**: RS256 (default)
+  - **Permissions**: `read:messages` - this is where you define what scopes
+    you would like to accept
+  - **Allow Offline Access**: ON - This allows you to request a Refresh
+    Token
+
+:::me
+
+The above should be all you need in order to get the client and Protected
+Resource connected to Auth0. Now let's explore the project that enables us
+to configure our Client and Protected Resource!
+
+:::
+
+## What Is OIDC Anatomy?
 
 <ProjectShowcase
   name="OIDC Anatomy"
   tagline="An interactive, provider-agnostic Go workbench for dissecting OIDC and OAuth 2.0 flows end to end."
-  description="Two small Go servers: an OIDC web client on :3000 that runs the Authorization Code Flow with PKCE, and a protected resource API on :8080 that validates JWT access tokens against the provider's discovered JWKS. A built-in traffic inspector captures every frontchannel and backchannel request so you can watch the flow as it happens."
+  description="Three small Go programs: an OIDC web client on :3000 that runs the Authorization Code Flow with PKCE, a protected resource API on :8080 that validates JWT access tokens against the provider's discovered JWKS, and a standalone traffic observer on :4000 that captures every frontchannel and backchannel exchange so you can watch the flow as it happens."
   repo="https://github.com/hamza-m-masood/oidc-anatomy"
   language="Go"
   stack={["net/http", "go-jwt-middleware/v3", "gorilla/sessions"]}
   highlights={[
     {
       title: "Authorization Code + PKCE",
-      body: "The web client generates a state value and an S256 code_challenge, and keeps the code_verifier server-side until the token exchange.",
+      body: "The client generates a state value and an S256 code_challenge, keeping the code_verifier server-side until the token exchange.",
     },
     {
       title: "ID Token verification",
-      body: "The id_token signature is checked against the discovered jwks_uri, then iss, aud and exp are validated per OIDC Core.",
+      body: "The id_token signature is checked against the discovered jwks_uri, then the issuer, audience, nonce, and expiry claims are validated per OIDC Core.",
     },
     {
       title: "Protected Resource API",
-      body: "A separate server that trusts only the issuer and audience, discovers the JWKS, and enforces scope or RBAC permissions.",
+      body: "A separate server that trusts only the issuer and audience, discovers the JWKS, and enforces scope, scp, or RBAC permissions.",
     },
     {
-      title: "Live Traffic Inspector",
-      body: "Frontchannel (browser) and backchannel (server-to-server) HTTP exchanges are captured and streamed into the UI.",
+      title: "Live Traffic Observer",
+      body: "A standalone server on :4000 streams every frontchannel (browser) and backchannel (server-to-server) HTTP exchange into a live UI.",
     },
     {
       title: "Token & Attack Lab",
-      body: "Refresh tokens, replay a spent authorization code, tamper with a token, and drop a required scope to see each failure mode.",
+      body: "Refresh tokens, replay a spent authorization code, tamper with a token, break state or nonce, and drop a required scope to see each failure mode.",
     },
     {
       title: "Server-side token vault",
-      body: "Large JWTs are kept in memory instead of the 4 KiB browser cookie, so the session cookie never overflows.",
-    },
-  ]}
-  quickstart={[
-    {
-      label: "Protected Resource API on :8080",
-      command: "go run ./cmd/api",
-    },
-    { label: "OIDC Web Client on :3000", command: "go run ." },
-    { label: "Open the workbench", command: "open http://localhost:3000" },
-  ]}
-  endpoints={[
-    { method: "GET", path: "/api/public", note: "No token required" },
-    {
-      method: "GET",
-      path: "/api/private",
-      note: "Valid JWT: signature, iss, aud, exp",
-    },
-    {
-      method: "GET",
-      path: "/api/private-scoped",
-      note: "Valid JWT plus a required scope or permission",
+      body: "Large JWTs are kept in memory instead of the 4 KB browser cookie, so the session cookie never overflows.",
     },
   ]}
   links={[
@@ -119,642 +163,418 @@ hop, every token, and every claim.
   ]}
 />
 
-The project works with **any** standard OIDC provider that supports
-discovery, including Keycloak, Okta, Microsoft Entra ID, Google, and Amazon
-Cognito. In this post we will use **Auth0** as the provider, because it
-lets us configure a confidential web application, an API audience, and RBAC
-permissions in a few clicks.
+OIDC anatomy is a project I created which includes the client and Protected
+Resource. The client is able to connect to Auth0. This project focuses on
+the Authorization Code Flow grant. You can simulate breaking the OAuth flow
+through a CSRF attack or a change in the Access Token and see what happens
+as a result when the correct guardrails are taken place.
 
-By the end you will have:
+### **API & Attack Lab**
 
-1. A user logged in to the workbench through Auth0 using the Authorization
-   Code Flow with PKCE.
-2. The resulting JWT Access Token accepted by a separate protected resource
-   API that verified it against Auth0's JWKS.
+todo talk about this page
 
-:::me
+### **Traffic Observer**
 
-This is the post where the duck drawings finally pay off. Let's go.
+todo talk about this page
 
-:::
+## Configuring OIDC Anatomy
 
-## Prerequisites
+Clone the project:
 
-This post assumes you have read the series, or at least know the
-vocabulary. To follow along you will need:
-
-1. **OAuth and OIDC fundamentals.** If you are missing the basics, start
-   with the [series overview](/series/oauth-simplified). You should be
-   comfortable with Authorization Code, PKCE, Access Tokens and ID Tokens.
-2. **Sessions and cookies.** The web client keeps a signed session cookie.
-   The
-   [MDN Web Docs on HTTP cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies)
-   are a good refresher on how a server holds state over stateless HTTP.
-3. **Security basics.** How the `state` parameter defends against
-   [CSRF](/posts/oauth-client#the-state-parameter), what PKCE
-   ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)) protects against,
-   and why tokens should never be exposed to the browser or written to
-   logs.
-4. **Go fundamentals.** Nothing exotic is used, but you should be able to
-   read a `net/http` handler. If you want to ramp up quickly, I really like
-   [this series by Matthew Holiday](https://www.youtube.com/watch?v=iDQAZEJK8lI&list=PLoILbKo9rG3skRCj37Kn5Zj803hhiuRK6).
-5. **An Auth0 account.** The free tier is more than enough. You also need a
-   browser, `curl`, and `jq`.
-6. **Two free ports.** The web client uses `:3000` and the API uses
-   `:8080`.
-
-:::note
-
-If you would rather not use Auth0, the workbench is provider-agnostic.
-Point `OIDC_ISSUER_URL` at Keycloak, Okta, Entra ID or Google and the same
-code path runs. Only the "Preparing the provider" section changes.
-
-:::
-
-## The flow at a glance
-
-Let's map the OIDC elements from earlier posts onto this project:
-
-- **Resource Owner**: you, in the browser.
-- **Client (Relying Party)**: the OIDC Anatomy web client on `:3000`.
-- **Authorization Server / OpenID Provider**: Auth0.
-- **Protected Resource**: the OIDC Anatomy API on `:8080`.
-
-:::confusedDuck
-
-Wait, there _is_ a protected resource this time? In the last post you said
-we could skip it!
-
-:::
-
-:::me
-
-We could skip it for a single-page toy, but the whole point of this project
-is to show what happens on **both** sides of the token. The API is where
-the JWT is actually verified, so it earns its place.
-
-:::
-
-Here is the architecture:
-
-```text
-            ┌──────────────────────┐
-            │       Browser        │
-            └──────────┬───────────┘
-                       │  1. /login  →  Auth0 /authorize  (frontchannel)
-                       │  2. /callback  ←  ?code + state   (frontchannel)
-                       ▼
-            ┌──────────────────────┐       3. POST /oauth/token   (backchannel)
-            │  OIDC Web Client     │ ────────────────────────────────┐
-            │      :3000           │ ◄────────  id_token, access_token,│
-            │                      │            refresh_token          │
-            └──────────┬───────────┘                                   │
-                       │  4. GET /api/private                        │
-                       │     Authorization: Bearer <access_token>    │
-                       ▼                                             │
-            ┌──────────────────────┐       5. GET jwks_uri          │
-            │ Protected Resource   │ ────────────────────────────────┤
-            │      :8080           │ ◄────────  public signing keys  │
-            │  verifies the JWT    │                                 │
-            └──────────────────────┘                                 ▼
-                                                          ┌───────────────────┐
-                                                          │      Auth0        │
-                                                          │  Authorization    │
-                                                          │  Server + OIDC    │
-                                                          │  Provider         │
-                                                          └───────────────────┘
+```
+git clone https://github.com/hamza-m-masood/oidc-anatomy.git
 ```
 
-There are two distinct jobs happening here:
+It is possible to configure the project by adding a `.env` file in the
+parent repo. Here are the contents that go into your `.env` file:
 
-- **Authentication** (who you are): the web client runs the Authorization
-  Code Flow with PKCE and receives an **ID Token** that tells it who the
-  user is. This is OIDC.
-- **Authorization** (what you may do): the API receives the **Access
-  Token** and decides whether the caller may read the resource. This is
-  plain OAuth 2.0, and the API never needs to know who the user is.
-
-:::warning
-
-Authentication and authorization are separate concerns. The web client
-cares about the ID Token. The API cares about the Access Token. Mixing them
-up is one of the most common OIDC mistakes, so keep them apart in your
-head.
-
-:::
-
-The sequence of network calls, in order, looks like this:
-
-```text
-Browser        Web Client :3000        Auth0                 API :8080
-  │                  │                   │                      │
-  │  GET /login      │                   │                      │
-  │─────────────────►│                   │                      │
-  │  302 → /authorize?response_type=code │                      │
-  │                  │  &client_id=...&code_challenge=...&state │
-  │◄─────────────────│                   │                      │
-  │  GET /authorize  │                   │                      │
-  │─────────────────────────────────────►│                      │
-  │  login + consent │                   │                      │
-  │◄─────────────────────────────────────│                      │
-  │  302 → /callback?code=...&state=...  │                      │
-  │─────────────────►│                   │                      │
-  │                  │  POST /oauth/token (code + code_verifier)│
-  │                  │──────────────────►│                      │
-  │                  │◄── id_token, access_token, refresh_token │
-  │                  │  GET jwks_uri     │                      │
-  │                  │──────────────────►│                      │
-  │                  │◄── public keys    │                      │
-  │  302 → /user     │                   │                      │
-  │◄─────────────────│                   │                      │
-  │  GET /api/private (Bearer access_token)                     │
-  │────────────────────────────────────────────────────────────►│
-  │                  │                   │  GET jwks_uri        │
-  │                  │                   │◄─────────────────────│
-  │                  │                   │──── public keys ───►│
-  │  200 OK (verified claims)           │                      │
-  │◄────────────────────────────────────────────────────────────│
 ```
-
-Notice that the browser never sees the `code_verifier`, the client secret,
-or the token exchange. Those all happen on the back channel between the two
-Go servers and Auth0.
-
-## Auth0 features we will use
-
-Auth0 is a hosted identity platform, so most of the OAuth moving parts are
-configuration rather than code. Here are the pieces that matter for this
-post:
-
-| Auth0 concept   | OAuth / OIDC equivalent             | What we do with it                              |
-| --------------- | ----------------------------------- | ----------------------------------------------- |
-| Tenant          | The isolated IdP instance           | Holds our applications, API and users           |
-| Regular Web App | A confidential OAuth client         | The web client on `:3000` (has a client secret) |
-| API             | The Protected Resource              | Defines the `aud` value and the permissions     |
-| Permissions     | OAuth scopes / RBAC                 | `read:messages`, enforced by the API            |
-| Roles           | Grouping of permissions             | Attach permissions to a user                    |
-| Actions         | Custom token hooks                  | Optional: add a custom claim to the ID Token    |
-| Discovery       | `/.well-known/openid-configuration` | How the client finds every endpoint             |
-| JWKS            | `/.well-known/jwks.json`            | The public keys used to verify signatures       |
-
-Auth0's discovery document advertises the `authorization_endpoint`,
-`token_endpoint`, `userinfo_endpoint`, `jwks_uri` and
-`end_session_endpoint`, which is exactly what a discovery-driven client
-needs.
-
-## Preparing Auth0
-
-We need four things in Auth0: an application, an API, a permission, and a
-user.
-
-### 1. Create or reuse a tenant
-
-Sign in to Auth0 and pick a tenant. Note the **domain**, which looks like
-`your-tenant.eu.auth0.com` or `your-tenant.us.auth0.com`. This becomes the
-issuer.
-
-:::important
-
-Auth0's issuer **must include a trailing slash**:
-`https://your-tenant.auth0.com/`. The `iss` claim in every Auth0 token ends
-in `/`, and the discovery document reports it that way too. If you
-configure the issuer without the slash, signature validation may still pass
-but the issuer check will fail. We will come back to this in
-troubleshooting.
-
-:::
-
-### 2. Create a Regular Web Application
-
-Go to **Applications → Applications → Create Application**, choose
-**Regular Web Applications**, and give it a name like `OIDC Anatomy`.
-
-Regular Web Application is Auth0's name for a confidential client: it has a
-client secret and can keep it server-side. That matches our Go web client.
-
-In the application's **Settings**:
-
-- **Allowed Callback URLs**: `http://localhost:3000/callback`
-- **Allowed Logout URLs**: `http://localhost:3000`
-- **Allowed Web Origins**: `http://localhost:3000`
-- **Grant Types**: keep **Authorization Code** and **Refresh Token** (the
-  latter only if you want to try `offline_access`).
-
-Record the **Client ID** and **Client Secret**. The client secret is what
-the web client uses on the back channel to authenticate itself at the token
-endpoint.
-
-:::caution
-
-The callback URL must match **exactly**, including scheme, host, port and
-path. `http://localhost:3000/callback` is not the same as
-`http://127.0.0.1:3000/callback`. A mismatch is rejected before the user
-ever sees your app.
-
-:::
-
-### 3. Create an API (this defines the audience)
-
-Go to **Applications → APIs → Create API**. Set:
-
-- **Name**: `OIDC Anatomy API`
-- **Identifier**: `https://myapp-api`
-
-The **Identifier** is the API's audience. It is an opaque string; it does
-not have to resolve to anything. This is the value the web client will send
-as the `audience` parameter, and the value the API will expect in the
-token's `aud` claim.
-
-On the **Permissions** tab, add:
-
-- `read:messages` — "Read messages from the API"
-
-Then on the **Settings** tab, make sure **Enable RBAC** and **Add
-Permissions in the Access Token** are both on. Without those, Auth0 will
-not put the `permissions` claim into the token, and the scoped endpoint
-will return `403`.
-
-### 4. (Optional) Add an Action for a custom claim
-
-Auth0's default ID Token already contains `name`, `nickname`, `email` and
-`picture` when you request the `openid profile email` scopes, which is what
-the workbench displays. You do **not** need an Action to get started.
-
-If you want to experiment, add a **Login / Post Login** Action that writes
-a custom claim, for example a `preferred_username`, into the ID Token. This
-is the Auth0 equivalent of the "custom username claim" that enterprise IdPs
-require:
-
-```javascript
-exports.onExecutePostLogin = async (event, api) => {
-  api.idToken.setCustomClaim("preferred_username", event.user.email);
-};
-```
-
-:::note
-
-An Access Token issued for your own API has no claim that only a _user_
-carries — the API does not need to know who the user is. If you want a
-user-facing identifier in a token, it belongs in the ID Token, which is
-exactly what this Action writes to.
-
-:::
-
-### 5. Create a user and grant access
-
-Go to **User Management → Users → Create User** and create a user with a
-password. Then:
-
-1. Create a role under **User Management → Roles** (for example
-   `API Reader`).
-2. Add the `read:messages` permission from `OIDC Anatomy API` to that role.
-3. Assign the role to your user.
-
-If you skip the permission, login will still work, but
-`/api/private-scoped` will return `403 insufficient_scope`. That is a
-feature, not a bug: it is authorization doing its job.
-
-### 6. Record the issuer
-
-You now have everything you need. The two values that must be exact are:
-
-```text
-Issuer   (OIDC_ISSUER_URL):  https://your-tenant.auth0.com/
-Audience (OIDC_AUDIENCE):    https://myapp-api
-```
-
-## Running the auth flow
-
-### Configure the environment
-
-Copy `.env.example` to `.env` in the repository root and fill in your
-values. A minimal Auth0 configuration looks like this:
-
-```bash
-# --- Provider ---
-OIDC_ISSUER_URL=https://your-tenant.auth0.com/
+AUTH0_DOMAIN="<tenant>.eu.auth0.com"
+OIDC_CLIENT_ID=<Client ID>
+OIDC_CLIENT_SECRET=<Client Secret>
+SESSION_SECRET=<a long random string>
 OIDC_AUDIENCE=https://myapp-api
-
-# --- Web Client (:3000) ---
-OIDC_CLIENT_ID=your-client-id
-OIDC_CLIENT_SECRET=your-client-secret
 OIDC_CALLBACK_URL=http://localhost:3000/callback
-SESSION_SECRET=replace-with-a-long-random-secret
-
-# --- Protected Resource API (:8080) ---
-API_REQUIRED_SCOPE=read:messages
+API_PORT="8081" # the port for the protected resource
+API_REQUIRED_SCOPE="read:messages"
+CORS_ALLOWED_ORIGIN="http://localhost:3000"
+OBSERVER_URL=http://localhost:4000
 ```
 
-Here is what each setting does:
+## The Auth Flow
 
-| Variable             | Used by | Purpose                                                                  |
-| -------------------- | ------- | ------------------------------------------------------------------------ |
-| `OIDC_ISSUER_URL`    | both    | Issuer base URL; both servers append `/.well-known/openid-configuration` |
-| `OIDC_AUDIENCE`      | both    | Expected `aud` claim for the API, and the `audience` authorize parameter |
-| `OIDC_CLIENT_ID`     | client  | Registered client ID                                                     |
-| `OIDC_CLIENT_SECRET` | client  | Client secret for the confidential back-channel exchange                 |
-| `OIDC_CALLBACK_URL`  | client  | Redirect URI; must match the Auth0 application exactly                   |
-| `SESSION_SECRET`     | client  | Signs the `HttpOnly` session cookie                                      |
-| `API_REQUIRED_SCOPE` | API     | Scope or permission enforced by `/api/private-scoped`                    |
+Here is the OIDC flow that we will try to run:
 
-The `OIDC_AUDIENCE_PARAM` defaults to `audience`, which is what Auth0
-expects on the authorization endpoint. Providers such as Keycloak and Okta
-use `none`, and RFC 8707 providers use `resource`.
+![OIDC flow](../images/oidc-flow.webp)
+
+1. The user logs in to the Client and is redirected to Auth0. Once the user
+   is logged in the Client makes a request to `/authorize` in order to get
+   the Authorization Code. The state parameter is generated and included in
+   this request.
+2. Auth0 redirects the user back to the Client through `/callback` that we
+   defined above. Auth0 includes the Authorization Code and the state
+   parameter.
+3. The client make a **back channel** request to `/oauth/token`, in order
+   to get an Access Token, ID Token, and Refresh Token.
+4. The Client sends a **back channel** request to the Protected Resource
+   with the signed JWT Access Token.
+5. The Protected Resource confirms that the Access Token is actually signed
+   by Auth0 by first grabbing the public signing keys from Auth0 and then
+   verifying the Access Token.
+
+:::cryingDuck
+
+This is too much theory!!! I want to see this practice!
+
+:::
+
+:::me
+
+Let's fire up OIDC Anatomy and see the live requests.
+
+:::
+
+:::dabMe{align="right"}
+
+[We'll do it live!!](https://www.youtube.com/watch?v=vu2NK5REvWM)
+
+:::
+
+## Running the OIDC Flow
 
 :::note
 
-The API only ever needs `OIDC_ISSUER_URL` and `OIDC_AUDIENCE`. It never
-sees the client secret. It discovers the public signing keys on its own.
+Before running anything below, make sure you have the `.env` file with the
+configuration listed above.
 
 :::
 
-### Start both servers
+To start the Client, Protected Resource, and the Observer run the command
+`make run` in the parent directory.
+
+You should see the following output:
 
 ```bash
-# Terminal 1 — Protected Resource API (http://localhost:8080)
-go run ./cmd/api
-
-# Terminal 2 — OIDC Web Client (http://localhost:3000)
-go run .
+ ❯ make run
+client :3000 | observer :4000 | protected API :8080 — config from .env
 ```
 
-Open `http://localhost:3000`. You will see the **Login Flow Options** bar
-and the **Traffic Inspector**. Leave the defaults for now (PKCE is on) and
-click **Sign in with OIDC**.
+:::proudDuck
 
-{/* TODO: add a screenshot of the Auth0 login page and the /user workspace here */}
-
-You should be redirected to your Auth0 tenant's login page. Sign in as the
-user you created. Auth0 will redirect back to `/callback`, and the client
-will:
-
-1. Verify the returned `state` matches the one it stored.
-2. Exchange the authorization code at the token endpoint, sending the
-   `code_verifier` alongside it.
-3. Verify the `id_token` signature against the discovered JWKS.
-4. Load the profile from the userinfo endpoint, falling back to the
-   verified ID Token claims.
-5. Store the token bundle server-side and redirect you to `/user`.
-
-## Validating the ID Token
-
-This is the heart of OIDC. When the token endpoint responds, the client
-receives three things: an `access_token`, an `id_token`, and (optionally) a
-`refresh_token`. The ID Token is a JWT, and the client must validate it
-before trusting a single claim. The workbench follows
-[OIDC Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation):
-
-1. **Signature.** Fetch the keys from the discovered `jwks_uri` and verify
-   the `id_token` signature. The token header's `kid` selects the right
-   key.
-2. **Issuer.** `iss` must equal the issuer from the discovery document
-   (`https://your-tenant.auth0.com/`).
-3. **Audience.** `aud` must contain our `client_id`. This is what stops a
-   token minted for a _different_ client from being replayed at ours.
-4. **Expiry.** `exp` must be in the future.
-
-:::warning
-
-Never trust an ID Token you have not verified. A JWT is just base64 —
-anyone can read it, and anyone can craft one. Only the signature, checked
-against the provider's published keys, proves that Auth0 created it.
+Okay! I have all three servers running. I have a Client, a Protected
+Resource, the Observer. Now what? How can I see the OIDC flow that we just
+talked about?
 
 :::
 
-In the **Session & Tokens** tab of `/user`, the workbench shows the ID
-Token next to the Access Token and the Refresh Token, with live expiry
-countdowns. Click **Verify vs. JWKS** to run the signature check on demand.
-You will see the matched key ID and the decoded claims:
+To start the flow mentioned in the previous section, go to
+`http://localhost:3000/`
+
+You will land on the login page with the **HTTP Traffic Inspector** running
+live and waiting. No exchanges have been captured yet — the inspector fills
+up as soon as you start the flow.
+
+![HTTP Traffic Inspector waiting for the first exchange](../images/oidc-inspector-start.webp "The live HTTP Traffic Inspector before the flow starts")
+
+:::proudDuck
+
+Cool!!
+
+:::
+
+Now click the button on the top right (Sign in with OIDC) in order to
+initiate step 1 of the flow. You can login with the same user your used
+when setting up Auth0.
+
+After loggin in you will see a screen like this:
+
+![Auth0 Authorize App consent screen](../images/auth0-authorize-app.webp "The Auth0 consent screen asking to authorize the app")
+
+My tenant name is `test-tenant`. Your tenant name will be different. This
+screen is simply Auth0 asking if you are happy to delegate your
+authorizations to the Client that you started locally.
+
+Once approved, you will be brought back to the initial screen with multiple
+items added to the list.
+
+![HTTP Traffic Inspector showing the captured OIDC exchanges](../images/oidc-flow-exchanges.webp "The frontchannel and backchannel exchanges captured during the flow")
+
+:::starEyesMe
+
+Nice work! You just implemented your first OIDC flow! Let's go through the
+items in the list one by one.
+
+:::
+
+### OIDC Discovery
+
+**GET /.well-known/openid-configuration**<br/> Client ➡️ Authorization
+Server<br/> FRONT CHANNEL
+
+This is the first call that is made before you even login. It is the client
+asking the OIDC Provider to give the relevant details the client needs in
+order to performt he OIDC flow correctly. For exmple, the client needs to
+know the supported scopes that it can request.
+
+For all the full list of info Auth0 sends over, have a look at the incoming
+response tab.
+
+### Authorization Redirect
+
+**GET /login**<br/> Browser ➡️ Client <br/>FRONT CHANNEL
+
+This request occurs only on the frontchannel. This is when you clicked on
+Sign in with OIDC. The request was sent to your client on `localhost:3000`
+
+This call was made so the client coul redirect (`307 Temporary Redirect`)
+you to Auth0 in order to input your email and password, or sign in with
+your other profiles, such as sign in with Google. After logging in you had
+a choice of delegating your authorizations to the client and you saw the
+consent screen above on Auth0.
+
+The client sent redirected you to Auth0
+
+### Authorization Callback
+
+**GET /callback**<br/> Authorization Serve ➡️ Browser ➡️ Client<br/>FRONT
+CHANNEL
+
+Once you accepted the delegation of your authorization to the client, you
+were sent back to the client by the Authorization Server. The client
+receives the Authorization Code on the redirect. Now the client can finally
+send a direct call to the Authorization Server to request for an Access
+Token and an ID Token.
+
+### Token Exchange
+
+**POST /oauth/token**<br/> client ➡️ Authorization Server
+
+The Client can now send a direct request to the Authorization Server in
+order to receive an Access Token and an ID Token. The client sends the
+following information in order to receive the tokens:
+
+- Client ID
+- Client Secret
+- Authorization Code
+- Code Verifier (if PKCE is enabled)
+- Grant Type (Authorization Code grant type)
+- Redirect URI
+
+If the client gets a successful response, here are the tokens that it will
+receive:
+
+- Access Token
+- ID Token
+- Refresh Token (If you have `offline_access` enabled on Auth0)
+
+### Grabbing JWKS Public Keys
+
+**GET /.well-known/jwks.json**
+
+The client grabs the public keys from the Authorization Server and checks
+if the ID Token it received is valid and has not been tampered with. Have a
+look at the response body if you would like to look at the information that
+the Authorization Server sends back.
+
+:::thinkMe
+
+Remember from the previous [OIDC blog](insert link here). The Client has no
+business parsing the Access Token. It only needs to parse the ID Token.
+
+:::
+
+### UserInfo Lookup
+
+**GET /userinfo**
+
+Now that the client has confirmed the ID Token is valid, it can send a
+request to the Identity Provider to get information about the user. This is
+in hopes of presenting the user information to the user when the user
+accesses the `/user` endpoint.
+
+### User Page
+
+**GET /user**
+
+Once the Client gets the user information from the Identity Provider with
+the ID Token, the client is then able to display user inforomation so the
+experience can feel more personalized.
+
+![The /user page rendering the verified profile claims stored in the server-side session](../images/oidc-user-page.webp "The /user profile page after a successful OIDC login")
+
+:::cameraDuck
+
+Very nice! The client can take a snapshot of user information thanks to the
+OIDC protocol.
+
+:::
+
+:::me
+
+Let's now try to get the client to make a request to the Protected Resource
+
+:::
+
+## Continuing the OAuth Flow
+
+The ID Token has served it's purpose. The `/user` endpoint that we see
+above is now more personalized. The next step is to use the Access Token in
+order to access the protected resource through the client by using the
+deleagated authorizations from the user.
+
+In the above screenshot you see `Open the API & Attack Lab`. When clicked
+you will be brought to a new UI that allows you to send requests to the
+Protected Resource, among other things that we will get into. For now let's
+focus on the Protected Resource calls.
+
+### Protected Resource Public API
+
+**GET /api/public**<br/> client ➡️ Protected Resource <br/>BACKCHANNEL
+
+This is a public endpoint on the Protected Resource that anyone can send a
+request to. It will always be accepted.
+
+Here is the response:
 
 ```json
 {
-  "iss": "https://your-tenant.auth0.com/",
-  "sub": "auth0|650f...",
-  "aud": "your-client-id",
-  "azp": "your-client-id",
-  "iat": 1798000000,
-  "exp": 1798036000,
-  "name": "Ada Lovelace",
-  "nickname": "ada",
-  "email": "ada@example.com",
-  "picture": "https://s.gravatar.com/avatar/..."
+  "message": "Hello from a public endpoint! No access token is required.",
+  "protected": false
 }
 ```
 
-A few things are worth pointing out:
+in the Traffic Observer, you are able to clearly see that there was no
+Access Token sent for this call.
 
-- `aud` is the **client ID**, not the API audience. That is correct: the ID
-  Token is for the client.
-- `azp` (authorized party) identifies the client that requested the token.
-  On the RFC 9068 profile of JWT Access Tokens this field is called
-  `client_id` instead, which is a common source of confusion.
-- The Access Token's `aud`, by contrast, is the **API audience**. Keep the
-  two tokens straight.
+### Protected Resource Private API
 
-The **Session & Tokens** tab also shows the PKCE parameters that were used
-for the flow: the `code_challenge` that went out on the front channel and
-the `code_verifier` that stayed server-side until the exchange.
+**GET /api/private**
 
-## Calling the protected API
+As you can see from the traffic observer list. The client sends an Access
+Token in the form of a JWT token.
 
-Now for the other half. The API on `:8080` is built with
-[`go-jwt-middleware/v3`](https://github.com/auth0/go-jwt-middleware) and
-trusts only two facts: the issuer and the audience. Everything else it
-discovers.
+:::note
 
-At startup the middleware sets up a caching JWKS provider pointed at the
-issuer's discovery document. For every request it:
-
-1. Reads the `Authorization: Bearer` header.
-2. Verifies the JWT signature against the current public keys (allowing
-   `RS*`, `ES*`, `PS*` and `EdDSA`).
-3. Checks `iss` and `aud`.
-4. Checks `exp`, with a one-minute clock skew.
-5. On the scoped endpoint, checks the required scope or permission.
-
-On the `/user` page, open the **API & Attack Lab** tab and try each target:
-
-| Target                    | Result              | Why                                 |
-| ------------------------- | ------------------- | ----------------------------------- |
-| `/api/public`             | `200 OK`            | No token required                   |
-| `/api/private`            | `200 OK`            | Valid JWT, verified claims returned |
-| `/api/private-scoped`     | `200 OK`            | Token contains `read:messages`      |
-| `/api/private` (no token) | `401 missing_token` | No `Authorization` header           |
-| `/api/private` (tampered) | `401 invalid_token` | Signature verification fails        |
-
-You can do the same from the terminal. Auth0's API access tokens are JWTs,
-so `jq` can decode them:
-
-```bash
-# 1. Grab the access_token from the Session & Tokens tab in the UI.
-ACCESS_TOKEN="paste-the-access-token-here"
-
-# 2. Decode the JWT payload (base64url → JSON)
-echo "$ACCESS_TOKEN" \
-  | cut -d. -f2 \
-  | tr '_-' '/+' \
-  | base64 -d 2>/dev/null \
-  | jq
-
-# 3. Call the protected endpoint
-curl -i -H "Authorization: Bearer $ACCESS_TOKEN" \
-  http://localhost:8080/api/private
-
-# 4. Call the scoped endpoint
-curl -i -H "Authorization: Bearer $ACCESS_TOKEN" \
-  http://localhost:8080/api/private-scoped
-```
-
-The decoded Access Token for our Auth0 API looks roughly like this:
-
-```json
-{
-  "iss": "https://your-tenant.auth0.com/",
-  "sub": "auth0|650f...",
-  "aud": ["https://myapp-api", "https://your-tenant.auth0.com/userinfo"],
-  "azp": "your-client-id",
-  "scope": "openid profile email read:messages",
-  "permissions": ["read:messages"],
-  "iat": 1798000000,
-  "exp": 1798036000
-}
-```
-
-:::important
-
-If the Access Token is **opaque** instead of a JWT, the API will reject it
-with `401 invalid_token`. Auth0 issues an opaque token when you do not send
-an `audience` parameter on the authorization request. The workbench sends
-it by default, which is why it gets a verifiable JWT. The **Omit
-`audience`** toggle in the Login Flow Options reproduces the broken case on
-purpose.
+There is a decode JWT Token button underneath the Headaers section. Try to
+see what the client included in the Access Token.
 
 :::
 
-### Refresh tokens and code replay
+Notice that there are no scopes related to the Protected Resource in the
+Access Token. Only OIDC specific scopes exist, which have already been
+taken advantage of by getting the user info. This is because this specific
+endpoint works with and access token and no scopes are necessary.
 
-Two more scenarios are worth trying, both from the **Token Lifecycle &
-Attack Lab**:
+Before the Protected Resource, accepts the Access Token, it does a series
+of checks. One of the most important checks that it does is seeing if the
+Access Token was issued from the Authorization Server and if it was
+tampered with. Both can be confirmed by simply verifying the sign with the
+public key of the Authorization Server.
 
-- **Refresh.** Log in with **`offline_access`** enabled, then click
-  refresh. The client sends `grant_type=refresh_token` on the back channel.
-  Auth0 may **rotate** the refresh token, and the workbench records the
-  rotation history.
-- **Replay.** Click **Replay code**. The client sends the
-  _already-redeemed_ authorization code back to the token endpoint. A
-  correct provider rejects it with `invalid_grant`, which is exactly what
-  you want: authorization codes are single-use.
+As you can see, the Protected Resource would query the
+`/.well-known/jwks.json` endpoint, and grab the public key. The confirm the
+signature of the Access Token.
+
+Here is the expected message in the response body that you can see from the
+`Responses` section:
+
+```json
+{
+  "message": "Hello from a private endpoint! Your access token is valid.",
+  "protected": true
+}
+```
+
+### Protected Resource Scoped Private API
+
+As you can guess from the name, the Protected Resource will only accept an
+Access Token that has the specific scope that it is looking for. In this
+case the scope that the Protected Resource is looking for in the Access
+Token is called `read:messages`.
+
+This is what the response looks like when the client sends a a request to
+`/api/private-scoped` with the same token as above:
+
+```json
+{
+  "error": "insufficient_scope",
+  "granted_permissions": [],
+  "granted_scopes": ["openid", "profile", "email", "offline_access"],
+  "message": "Access token is valid, but does not contain the required scope or permission.",
+  "required_scope": "read:messages"
+}
+```
+
+:::dabMe
+
+You just walked through a practical example of the entire OIDC flow from
+start to finish! Congratulations!!
+
+:::
+
+## Intercepting the OIDC Flow
+
+:::me
+
+Now let's look at some ways in which we can break and intercept the OIDC
+flow.
+
+:::
+
+:::attackerDuck
+
+Hehee!! My time to shine!
+
+:::
+
+Let's first look at the entire OIDC flow including the call to the
+Protected Resource. Hopefully all of these network calls make sense to you
+by now:
+
+![OIDC network calls](../images/oidc-network-calls.webp)
+
+On the login page, you should see certain options that can modify the OIDC
+flow. You can then observe these changes through the traffic observer.
+Let's walk through some changes that try to act in a malicious way.
+
+### Simulating a CSRF Attack
+
+On the login page, you should see a checkbox saying `Break state`. This
+will result in the state being tampered with when the Identity Provider
+tries to send back the user to the client via the redirect URI.
+
+As an exercise, go into the traffic observer and try to see the state
+change when this option is selected.
+
+Here is the http response message that is given by the client when it
+notices a state change.
+
+```
+The state query parameter returned on /callback did not match the state stored in the client session. Token exchange was aborted.
+```
+
+### Breaking the Nonce
+
+On the login page, you should see a checkbox saying `Break nonce`. This
+will result in the nonce being tampered with when the Identity Provider to
+send the ID Token. The ID Token will be rejected by the client.
+
+As an exercise, try to enable the checkbox and see the nonce change through
+the traffic observer.
+
+Here is the response from the client:
+
+```
+The nonce inside the ID token did not match the nonce this client sent on the /authorize redirect. Login was aborted so a replayed ID token cannot be accepted.
+```
 
 ## Troubleshooting
 
-Here are the failure modes you are most likely to hit, and what each one
-means.
-
-| Symptom                                 | Likely cause                                          | Fix                                                                                        |
-| --------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `401 invalid_token` from `/api/private` | Access Token is opaque (no `audience` sent)           | Make sure `OIDC_AUDIENCE` is set and sent as the `audience` parameter                      |
-| `401 invalid_token` with a JWT present  | `iss` or `aud` mismatch, or expired token             | Match `OIDC_ISSUER_URL` exactly (trailing slash) and `OIDC_AUDIENCE` to the API identifier |
-| `403 insufficient_scope`                | Token lacks `read:messages`                           | Add the permission to a role and assign the role to the user; enable RBAC                  |
-| Auth0 shows "Callback URL mismatch"     | Redirect URI not registered                           | Add `http://localhost:3000/callback` exactly                                               |
-| `invalid_state` at `/callback`          | `state` did not match the stored value                | You probably toggled **Break `state`**; turn it off                                        |
-| `token_exchange_failed`                 | Wrong client secret, redirect URI, or `code_verifier` | Check `OIDC_CLIENT_SECRET` and `OIDC_CALLBACK_URL`                                         |
-| `session_expired` after a restart       | The server-side token vault is in memory              | Sign out and sign in again                                                                 |
-| Discovery fails at startup              | IdP unreachable, or a bad issuer URL                  | Confirm `OIDC_ISSUER_URL` is reachable and ends with `/`                                   |
-
-:::tip
-
-If login works but the API rejects the token, decode it with `jq` and
-compare `iss`, `aud` and `exp` against what the API expects. Nine times out
-of ten the problem is right there.
-
-:::
-
-## Observing the flow
-
-The reason I built this project was to _watch_ OIDC instead of taking it on
-faith. There are several ways to do that.
-
-### The built-in Traffic Inspector
-
-The workbench captures HTTP traffic in two channels:
-
-- **Backchannel (server ↔ server)**: the discovery document, the token
-  exchange, the JWKS fetch, the userinfo call, and the API requests.
-- **Frontchannel (browser ↔ client)**: `/login`, `/callback` and
-  `/logout`, including query parameters, cookies and `Location` redirects.
-
-Every entry shows the request headers, the body, and the response, and JWT
-bodies are decoded inline. This replaces the `mitmproxy` setup you would
-otherwise need.
-
-### Decode a JWT by hand
-
-Use `jq` for the payload, or paste the token into
-[jwt.io](https://www.jwt.io/) to see the header, payload and signature
-sections side by side.
-
-### Browser DevTools
-
-Open the **Network** tab and check **Preserve log** before you click sign
-in. You will see the redirect chain: `localhost:3000/login` →
-`your-tenant.auth0.com/authorize` → `localhost:3000/callback`. The
-authorization code and `state` are visible in the query string; the tokens
-are not, because they arrive on the back channel.
-
-### Wireshark (and why it mostly will not help)
-
-You _can_ capture the TLS handshake, but Auth0 speaks HTTPS, so the tokens
-are encrypted. To read them you would need to supply the TLS session keys
-via `SSLKEYLOGFILE`. For a browser-driven flow that is more trouble than it
-is worth — the Traffic Inspector already shows you the plaintext on the
-server side, before TLS is applied. Skip Wireshark here.
-
-### Tamper with a token
-
-The repo ships `modify_token.py`, a `mitmproxy` addon that replaces any
-`access_token` in a token-endpoint response with `tampered-token`. Point
-the client at mitmproxy and watch the API reject it with
-`401 invalid_token`, proving that signature verification is doing real
-work.
-
-## Conclusion and next steps
-
-In this post we took everything from Parts 1 through 7 and ran it for real:
-
-- The **Authorization Code Flow with PKCE** carried the user through Auth0
-  and back.
-- The **ID Token** was verified against Auth0's JWKS, and `iss`, `aud` and
-  `exp` were checked.
-- A separate **Protected Resource API** verified the JWT **Access Token**
-  against the same JWKS and enforced a scope.
-
-The important lesson is that none of this is magic. It is a handful of
-well-defined HTTP calls, a couple of well-defined tokens, and a signature
-check.
-
-:::me
-
-The best next step is to point `OIDC_ISSUER_URL` at a different provider —
-Keycloak, Okta, Entra ID, or Google — and watch which parts of the flow
-change and which stay exactly the same. That is the fastest way to
-internalize which behaviour comes from the spec and which comes from the
-provider.
-
-:::
-
-After that, the natural follow-ups are **groups and role mapping** (turning
-IdP claims into application roles), **multiple IdPs** behind one client,
-and the newer OAuth extensions such as **PAR** and **DPoP**.
+## Conclusion and Next Steps
 
 ## Resources
 
-- [Auth0 documentation](https://auth0.com/docs)
-- [Auth0 Applications](https://auth0.com/docs/get-started/applications) and
-  [APIs](https://auth0.com/docs/get-started/apis)
-- [Auth0 Actions](https://auth0.com/docs/customize/actions)
-- [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
-- [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html)
-- [RFC 7636 — PKCE](https://www.rfc-editor.org/rfc/rfc7636)
-- [RFC 9068 — JWT Profile for OAuth 2.0 Access Tokens](https://www.rfc-editor.org/rfc/rfc9068)
-- [RFC 8414 — Authorization Server Metadata](https://datatracker.ietf.org/doc/html/rfc8414)
-- [The OIDC Anatomy repository](https://github.com/hamza-m-masood/oidc-anatomy)
+- The Auth0 documentation (applications, APIs, Actions).
+- OpenID Connect Core and Discovery specs.
+- RFC 7636 (PKCE).
+- The example repository.
